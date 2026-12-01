@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.local
+.env.local
+.env.*.local
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+*.tsbuildinfo
+playwright-report/
+test-results/

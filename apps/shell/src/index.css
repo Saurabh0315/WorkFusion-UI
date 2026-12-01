@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@import "@techraq/ui-react/theme.css";
+@import "virtual:techraq-sources.css";
+
+/* The module packages' own markup may use Tailwind utilities (token colours only). */
+@source "../../../packages";

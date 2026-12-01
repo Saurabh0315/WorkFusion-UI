@@ -1,0 +1,16 @@
+{
+  "name": "@techraq-platform/shell",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@techraq-platform/platform": "*",
+    "@techraq-platform/module-pm": "*",
+    "@techraq-platform/module-hyrio": "*",
+    "@techraq-platform/module-infra": "*"
+  }
+}

@@ -1,0 +1,5 @@
+# Who reviews what. Replace the placeholders with your GitHub teams, then uncomment.
+# /packages/module-pm/     @techraq/pm-team
+# /packages/module-hyrio/  @techraq/hyrio-team
+# /packages/module-infra/  @techraq/infra-team
+# /apps/shell/ /packages/platform/ /vendor/  @techraq/platform-team
