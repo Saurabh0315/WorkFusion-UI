@@ -24,6 +24,8 @@ This repository is the web UI for the TechRaq Platform: React 19 plus `@techraq/
 
 ## Run it
 
+On Windows, double-click `run-ui.cmd`. It installs packages on the first run, starts the dev server and opens http://localhost:5173. Start the API first with `run-api.cmd`. To do it by hand:
+
 ```powershell
 git clone <this repo> WorkFusion-UI
 cd WorkFusion-UI
