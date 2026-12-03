@@ -2,7 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AppBadge,
   AppButton,
+  AppDatePicker,
+  AppDialogForm,
+  AppFormField,
   AppGrid,
+  AppNumberInput,
   AppPageContainer,
   AppPageHeader,
   AppPanel,
@@ -11,13 +15,19 @@ import {
   AppStack,
   AppStatTile,
   AppTable,
+  AppTextBox,
   FormatDataType,
+  useAppForm,
   useConfirm,
+  useUiTime,
   useUiToast,
   type AppTableColumn,
 } from "@techraq/ui-react";
 import { api, ApiError, RequirePermission, useHasPermission, usePagedQuery } from "@techraq-platform/platform";
+import { Plus } from "lucide-react";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
+import { z } from "zod";
 
 type AssetStatus = "InStock" | "Assigned" | "InRepair" | "Retired";
 type AssetCategory = "Laptop" | "Monitor" | "Phone" | "Accessory" | "SoftwareLicense" | "Server";
@@ -68,6 +78,7 @@ export function AssetsPage() {
   const status = params.get("status") ?? undefined;
   const category = params.get("category") ?? undefined;
   const canWrite = useHasPermission("infra.assets.write");
+  const [adding, setAdding] = useState(false);
   const toast = useUiToast();
   const confirm = useConfirm();
   const queryClient = useQueryClient();
@@ -123,7 +134,18 @@ export function AssetsPage() {
 
   return (
     <AppPageContainer width="wide">
-      <AppPageHeader title="Assets" subtitle="Company equipment and licences, and who holds them." />
+      <AppPageHeader
+        title="Assets"
+        subtitle="Company equipment and licences, and who holds them."
+        actions={
+          canWrite ? (
+            <AppButton startIcon={<Plus aria-hidden />} onClick={() => setAdding(true)}>
+              Add asset
+            </AppButton>
+          ) : null
+        }
+      />
+      {canWrite ? <AddAssetDialog open={adding} onOpenChange={setAdding} /> : null}
       <RequirePermission permission="infra.assets.read">
         <AppStack gap="lg">
           <AppGrid columns={{ base: 1, md: 2, xl: 4 }}>
@@ -156,5 +178,62 @@ export function AssetsPage() {
         </AppStack>
       </RequirePermission>
     </AppPageContainer>
+  );
+}
+
+const categories = ["Laptop", "Monitor", "Phone", "Accessory", "SoftwareLicense", "Server"] as const satisfies readonly AssetCategory[];
+
+// The same rules as the API's AssetService.CreateAsync. These give instant feedback; the server is the gate.
+const newAssetSchema = z.object({
+  tag: z.string().trim().min(1, "Tag: enter a tag, for example LAP-0042.").max(30, "Tag: at most 30 characters."),
+  name: z.string().trim().min(1, "Name: enter the asset's name.").max(200, "Name: at most 200 characters."),
+  category: z.enum(categories, { error: "Category: choose one from the list." }),
+  serialNumber: z.string().trim().max(100, "Serial number: at most 100 characters."),
+  purchasedOn: z.string().nullable().refine((v) => Boolean(v), "Purchased on: choose a date."),
+  cost: z.number().nullable().refine((v) => v !== null && v >= 0, "Cost: enter 0 or more."),
+});
+type NewAsset = z.infer<typeof newAssetSchema>;
+
+/** "Add asset": a dialog form that registers a new asset in stock (POST /api/infra/assets). */
+function AddAssetDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const toast = useUiToast();
+  const queryClient = useQueryClient();
+  const { today } = useUiTime();
+
+  const form = useAppForm<NewAsset>({
+    id: "new-asset",
+    schema: newAssetSchema,
+    defaultValues: { tag: "", name: "", category: "Laptop", serialNumber: "", purchasedOn: today(), cost: null },
+    resetOnSuccess: "defaults",
+    // A rejected promise (ApiError with status 400 and errors) puts the server's messages under the fields.
+    onSubmit: async (values) => {
+      await api.post<{ id: string }>("/infra/assets", { ...values, serialNumber: values.serialNumber || null });
+      toast.success(`${values.tag.trim().toUpperCase()} added to the register`);
+      void queryClient.invalidateQueries({ queryKey: ["infra-assets"] });
+      void queryClient.invalidateQueries({ queryKey: ["infra-assets-summary"] });
+    },
+  });
+
+  return (
+    <AppDialogForm form={form} open={open} onOpenChange={onOpenChange} title="Add asset" description="The asset starts in stock, unassigned." submitLabel="Add asset">
+      <AppFormField size={6}>
+        <AppTextBox {...form.field.text("tag")} inputType="text" label="Tag" helperText="For example LAP-0042" required />
+      </AppFormField>
+      <AppFormField size={6}>
+        <AppSelect {...form.field.select("category")} label="Category" options={categories.map((c) => ({ value: c, label: categoryLabel[c] }))} required />
+      </AppFormField>
+      <AppFormField size={12}>
+        <AppTextBox {...form.field.text("name")} inputType="text" label="Name" required />
+      </AppFormField>
+      <AppFormField size={12}>
+        <AppTextBox {...form.field.text("serialNumber")} inputType="text" label="Serial number" />
+      </AppFormField>
+      <AppFormField size={6}>
+        <AppDatePicker {...form.field.date("purchasedOn")} label="Purchased on" max={today()} required />
+      </AppFormField>
+      <AppFormField size={6}>
+        <AppNumberInput {...form.field.number("cost")} label="Cost (INR)" min={0} step={1} required />
+      </AppFormField>
+    </AppDialogForm>
   );
 }
