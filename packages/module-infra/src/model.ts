@@ -1,0 +1,44 @@
+export type AssetStatus = "InStock" | "Assigned" | "InRepair" | "Retired";
+export type AssetCategory = "Laptop" | "Monitor" | "Phone" | "Accessory" | "SoftwareLicense" | "Server";
+
+export interface AssetListItem {
+  id: string;
+  tag: string;
+  name: string;
+  category: AssetCategory;
+  serialNumber: string | null;
+  status: AssetStatus;
+  assignedEmployeeId: string | null;
+  assignedTo: string | null;
+  assignedOn: string | null;
+  purchasedOn: string;
+  cost: number;
+}
+
+export interface AssetSummary {
+  total: number;
+  inStock: number;
+  assigned: number;
+  inRepair: number;
+  totalCost: number;
+}
+
+export const statusMeta: Record<AssetStatus, { label: string; tone: "ok" | "info" | "warn" | "mute" }> = {
+  InStock: { label: "In stock", tone: "ok" },
+  Assigned: { label: "Assigned", tone: "info" },
+  InRepair: { label: "In repair", tone: "warn" },
+  Retired: { label: "Retired", tone: "mute" },
+};
+
+export const categoryLabel: Record<AssetCategory, string> = {
+  Laptop: "Laptop",
+  Monitor: "Monitor",
+  Phone: "Phone",
+  Accessory: "Accessory",
+  SoftwareLicense: "Software licence",
+  Server: "Server",
+};
+
+export const categories = ["Laptop", "Monitor", "Phone", "Accessory", "SoftwareLicense", "Server"] as const satisfies readonly AssetCategory[];
+
+export const inr = (value: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", notation: "compact", maximumFractionDigits: 1 }).format(value);

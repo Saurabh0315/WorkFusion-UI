@@ -1,5 +1,5 @@
-import { AppBadge, AppPageContainer, AppPageHeader, AppPanel, AppSearchInput, AppStack, AppTable, AppTagGroup, type AppTableColumn } from "@techraq/ui-react";
-import { RequirePermission, usePagedQuery } from "@techraq-platform/platform";
+import { AppBadge, AppPageContainer, AppPageHeader, AppSearchInput, AppStack, AppTagGroup, type AppTableColumn } from "@techraq/ui-react";
+import { RequirePermission, DataTable, usePagedQuery } from "@techraq-platform/platform";
 
 interface UserListItem {
   id: string;
@@ -28,7 +28,8 @@ const columns: AppTableColumn<UserListItem>[] = [
 ];
 
 export function UsersPage() {
-  const { state, update, query, server } = usePagedQuery<UserListItem>("infra-users", "/infra/users", { sort: { id: "displayName", desc: false } });
+  const paged = usePagedQuery<UserListItem>("infra-users", "/infra/users", { sort: { id: "displayName", desc: false } });
+  const { state, update } = paged;
 
   return (
     <AppPageContainer width="wide">
@@ -36,20 +37,14 @@ export function UsersPage() {
       <RequirePermission permission="infra.users.read">
         <AppStack gap="md">
           <AppSearchInput label="Search users" hideLabel placeholder="Search by name or email" defaultValue={state.search} onSearch={(search) => update({ search, page: 1 })} width="md" />
-          <AppPanel flush>
-            <AppTable<UserListItem>
-              id="users"
-              label="Users"
-              hideCaption
-              columns={columns}
-              data={query.data?.items ?? []}
-              getRowId={(u) => u.id}
-              loading={query.isPending}
-              error={query.error}
-              onRetry={() => void query.refetch()}
-              server={server}
-            />
-          </AppPanel>
+          <DataTable<UserListItem>
+            id="users"
+            label="Users"
+            itemName="users"
+            columns={columns}
+            paged={paged}
+            getRowId={(u) => u.id}
+          />
         </AppStack>
       </RequirePermission>
     </AppPageContainer>

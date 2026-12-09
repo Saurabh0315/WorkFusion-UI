@@ -1,5 +1,5 @@
-import { AppBadge, FormatDataType, AppPageContainer, AppPageHeader, AppPanel, AppSearchInput, AppStack, AppTable, type AppTableColumn } from "@techraq/ui-react";
-import { RequirePermission, usePagedQuery } from "@techraq-platform/platform";
+import { AppBadge, FormatDataType, AppPageContainer, AppPageHeader, AppSearchInput, AppStack, type AppTableColumn } from "@techraq/ui-react";
+import { RequirePermission, DataTable, usePagedQuery } from "@techraq-platform/platform";
 
 interface EmployeeSummary {
   id: string;
@@ -29,7 +29,8 @@ const columns: AppTableColumn<EmployeeSummary>[] = [
 ];
 
 export function EmployeesPage() {
-  const { state, update, query, server } = usePagedQuery<EmployeeSummary>("hyrio-employees", "/hyrio/employees", { sort: { id: "fullName", desc: false } });
+  const paged = usePagedQuery<EmployeeSummary>("hyrio-employees", "/hyrio/employees", { sort: { id: "fullName", desc: false } });
+  const { state, update } = paged;
 
   return (
     <AppPageContainer width="wide">
@@ -37,21 +38,15 @@ export function EmployeesPage() {
       <RequirePermission permission="hyrio.employees.read">
         <AppStack gap="md">
           <AppSearchInput label="Search employees" hideLabel placeholder="Search by name, email or code" defaultValue={state.search} onSearch={(search) => update({ search, page: 1 })} width="md" />
-          <AppPanel flush>
-            <AppTable<EmployeeSummary>
-              id="employees"
-              label="Employees"
-              hideCaption
-              columns={columns}
-              data={query.data?.items ?? []}
-              getRowId={(e) => e.id}
-              loading={query.isPending}
-              error={query.error}
-              onRetry={() => void query.refetch()}
-              emptyState={{ title: "No employees match", description: "Try another search." }}
-              server={server}
-            />
-          </AppPanel>
+          <DataTable<EmployeeSummary>
+            id="employees"
+            label="Employees"
+            itemName="employees"
+            columns={columns}
+            paged={paged}
+            getRowId={(e) => e.id}
+            emptyState={{ title: "No employees match", description: "Try another search." }}
+          />
         </AppStack>
       </RequirePermission>
     </AppPageContainer>

@@ -1,10 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ApiError } from "@techraq-platform/platform";
+import { ApiError, store } from "@techraq-platform/platform";
+import { Provider } from "react-redux";
+import { useMemo } from "react";
 import { createBrowserRouter, Outlet, RouterProvider, type RouteObject } from "react-router";
 import type { AuthSession } from "./auth/auth";
 import { AuthSessionContext } from "./layout/session";
 import { ShellLayout } from "./layout/ShellLayout";
 import { modules } from "./modules";
+import { LoginPage } from "./pages/LoginPage";
 import { HomePage } from "./pages/HomePage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 import { AppUiProvider } from "./ui/AppUiProvider";
@@ -27,7 +30,9 @@ function Root() {
   );
 }
 
-function routes(): RouteObject[] {
+function routes(signedIn: boolean): RouteObject[] {
+  // Signed out (development mode only): every address shows the login page.
+  if (!signedIn) return [{ element: <Root />, children: [{ path: "*", element: <LoginPage /> }] }];
   return [
     {
       element: <Root />,
@@ -36,6 +41,7 @@ function routes(): RouteObject[] {
           element: <ShellLayout />,
           children: [
             { index: true, element: <HomePage /> },
+            { path: "settings", lazy: async () => ({ Component: (await import("./pages/SettingsPage")).SettingsPage }) },
             // Each module's routes under its basePath; pages load lazily.
             ...modules.map<RouteObject>((m) => ({ path: m.basePath.slice(1), children: m.routes })),
             { path: "*", element: <NotFoundPage /> },
@@ -46,14 +52,15 @@ function routes(): RouteObject[] {
   ];
 }
 
-const router = createBrowserRouter(routes());
-
 export function App({ session }: { session: AuthSession }) {
+  const router = useMemo(() => createBrowserRouter(routes(session.signedIn)), [session.signedIn]);
   return (
     <AuthSessionContext value={session}>
-      <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
+      <Provider store={store}>
+        <QueryClientProvider client={queryClient}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </Provider>
     </AuthSessionContext>
   );
 }

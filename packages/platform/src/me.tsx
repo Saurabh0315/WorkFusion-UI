@@ -1,4 +1,4 @@
-import { createContext, use, type ReactNode } from "react";
+import { useAppSelector } from "./store/hooks";
 
 /** GET /api/infra/me (Access Management, in the Infra module) */
 export interface Me {
@@ -12,15 +12,10 @@ export interface Me {
   modules: string[];
 }
 
-const MeContext = createContext<Me | null>(null);
-
-export function MeProvider({ me, children }: { me: Me; children: ReactNode }) {
-  return <MeContext value={me}>{children}</MeContext>;
-}
-
+/** The signed-in user, from the Redux store (the shell puts it there after sign-in). */
 export function useMe(): Me {
-  const me = use(MeContext);
-  if (!me) throw new Error("useMe() is used outside MeProvider (the shell provides it after sign-in).");
+  const me = useAppSelector((state) => state.auth.me);
+  if (!me) throw new Error("useMe() is used before the shell has loaded the user.");
   return me;
 }
 

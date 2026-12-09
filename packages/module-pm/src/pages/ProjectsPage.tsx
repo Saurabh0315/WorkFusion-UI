@@ -1,5 +1,5 @@
-import { AppPageContainer, AppPageHeader, AppPanel, AppSearchInput, AppSelect, AppStack, AppTable } from "@techraq/ui-react";
-import { RequirePermission, usePagedQuery } from "@techraq-platform/platform";
+import { AppPageContainer, AppPageHeader, AppSearchInput, AppSelect, AppStack } from "@techraq/ui-react";
+import { RequirePermission, DataTable, usePagedQuery } from "@techraq-platform/platform";
 import { useSearchParams } from "react-router";
 import { projectColumns } from "../columns";
 import { statusMeta, type ProjectListItem, type ProjectStatus } from "../model";
@@ -9,7 +9,8 @@ const statusOptions = (Object.keys(statusMeta) as ProjectStatus[]).map((s) => ({
 export function ProjectsPage() {
   const [params, setParams] = useSearchParams();
   const status = params.get("status") ?? undefined;
-  const { state, update, query, server } = usePagedQuery<ProjectListItem>("pm-projects", "/pm/projects", { sort: { id: "dueDate", desc: false } }, { status });
+  const paged = usePagedQuery<ProjectListItem>("pm-projects", "/pm/projects", { sort: { id: "dueDate", desc: false } }, { status });
+  const { state, update } = paged;
 
   return (
     <AppPageContainer width="wide">
@@ -34,23 +35,17 @@ export function ProjectsPage() {
               }}
             />
           </AppStack>
-          <AppPanel flush>
-            <AppTable<ProjectListItem>
-              id="projects"
-              label="Projects"
-              hideCaption
-              columns={projectColumns}
-              data={query.data?.items ?? []}
-              getRowId={(p) => p.id}
-              getRowLabel={(p) => p.name}
-              getRowTone={(p) => (p.status === "Delayed" ? "bad" : p.status === "AtRisk" ? "warn" : undefined)}
-              loading={query.isPending}
-              error={query.error}
-              onRetry={() => void query.refetch()}
-              emptyState={{ title: "No projects match", description: "Try another search or status." }}
-              server={server}
-            />
-          </AppPanel>
+          <DataTable<ProjectListItem>
+            id="projects"
+            label="Projects"
+            itemName="projects"
+            columns={projectColumns}
+            paged={paged}
+            getRowId={(p) => p.id}
+            getRowLabel={(p) => p.name}
+            getRowTone={(p) => (p.status === "Delayed" ? "bad" : p.status === "AtRisk" ? "warn" : undefined)}
+            emptyState={{ title: "No projects match", description: "Try another search or status." }}
+          />
         </AppStack>
       </RequirePermission>
     </AppPageContainer>

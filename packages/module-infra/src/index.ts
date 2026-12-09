@@ -1,3 +1,4 @@
+import { infraMocks } from "./mocks";
 import type { ModuleManifest } from "@techraq-platform/platform";
 import { KeyRound, Laptop, Server, UserCog } from "lucide-react";
 
@@ -14,9 +15,11 @@ export const infraModule: ModuleManifest = {
     { id: "infra-users", label: "Users", path: "users", icon: UserCog, requires: "infra.users.read" },
     { id: "infra-roles", label: "Roles", path: "roles", icon: KeyRound, requires: "infra.roles.read" },
   ],
+  mocks: infraMocks,
   routes: [
-    { index: true, lazy: async () => ({ Component: (await import("./pages/AssetsPage")).AssetsPage }) },
-    { path: "assets", lazy: async () => ({ Component: (await import("./pages/AssetsPage")).AssetsPage }) },
+    { index: true, lazy: async () => ({ Component: (await import("./pages/asset/Assetlist")).AssetsPage }) },
+    { path: "assets", lazy: async () => ({ Component: (await import("./pages/asset/Assetlist")).AssetsPage }) },
+    { path: "assets/new", lazy: async () => ({ Component: (await import("./pages/asset/Addasset")).AddAssetPage }) },
     { path: "users", lazy: async () => ({ Component: (await import("./pages/UsersPage")).UsersPage }) },
     { path: "roles", lazy: async () => ({ Component: (await import("./pages/RolesPage")).RolesPage }) },
   ],

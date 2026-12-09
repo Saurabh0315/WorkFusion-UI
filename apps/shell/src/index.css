@@ -4,3 +4,77 @@
 
 /* The module packages' own markup may use Tailwind utilities (token colours only). */
 @source "../../../packages";
+
+/* Sidebar and header details (component tokens; colours come from the theme's system tokens). */
+:root {
+  --tr-sidebar-logo-row-height: var(--tr-top-bar-height);
+  --tr-sidebar-hover-bg: color-mix(in srgb, var(--tr-sidebar-text) 10%, transparent);
+  --tr-sidebar-hover-text: var(--tr-sidebar-text);
+  --tr-sidebar-border: color-mix(in srgb, var(--tr-sidebar-text) 12%, transparent);
+  --tr-sidebar-group-label-tracking: 0.12em;
+  --tr-top-bar-height: 4.5rem;
+}
+
+/* Form fields: rounded boxes with a soft border; buttons a little shorter than the boxes. */
+:root {
+  --tr-input-radius: var(--tr-radius);
+  --tr-input-border: var(--tr-border-strong);
+  --tr-button-height: 2.75rem;
+  --tr-button-radius: var(--tr-radius);
+}
+
+/* Lists: a quiet uppercase header over roomy rows. */
+:root {
+  --tr-table-header-transform: uppercase;
+  --tr-table-header-tracking: 0.08em;
+  --tr-table-header-size: 0.6875rem;
+  --tr-table-header-weight: 600;
+}
+
+/* A shorter top bar on phones. */
+@media (max-width: 47.99rem) {
+  :root {
+    --tr-top-bar-height: 3.5rem;
+  }
+}
+
+/* Toasts (react-toastify, packages/platform/src/components/common/Toastify.tsx): a white card with a coloured edge, from theme tokens. */
+.Toastify {
+  --toastify-toast-width: 22rem;
+  --toastify-font-family: var(--tr-font-sans, inherit);
+  --toastify-icon-color-success: var(--tr-ok-solid);
+  --toastify-icon-color-error: var(--tr-bad-solid);
+  --toastify-icon-color-warning: var(--tr-warn-solid);
+  --toastify-icon-color-info: var(--tr-info-solid);
+  --toastify-color-progress-success: var(--tr-ok-solid);
+  --toastify-color-progress-error: var(--tr-bad-solid);
+  --toastify-color-progress-warning: var(--tr-warn-solid);
+  --toastify-color-progress-info: var(--tr-info-solid);
+}
+.Toastify .wf-toast {
+  background: var(--tr-surface);
+  color: var(--tr-text);
+  border: 1px solid var(--tr-border);
+  border-radius: var(--tr-radius);
+  box-shadow: var(--tr-popover-shadow);
+  padding: 0.75rem 1rem;
+  min-height: 0;
+}
+.Toastify .wf-toast.Toastify__toast--success { border-left: 4px solid var(--tr-ok-solid); }
+.Toastify .wf-toast.Toastify__toast--error { border-left: 4px solid var(--tr-bad-solid); }
+.Toastify .wf-toast.Toastify__toast--warning { border-left: 4px solid var(--tr-warn-solid); }
+.Toastify .wf-toast.Toastify__toast--info { border-left: 4px solid var(--tr-info-solid); }
+.Toastify .wf-toast .Toastify__close-button { color: var(--tr-text-muted); }
+.Toastify .wf-toast-title { margin: 0; font-size: 0.875rem; font-weight: 600; }
+.Toastify .wf-toast-description { margin: 0.125rem 0 0; font-size: 0.8125rem; color: var(--tr-text-muted); }
+.Toastify .wf-toast-action {
+  margin-top: 0.5rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--tr-primary-text);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.Toastify .wf-toast-action:hover { text-decoration: underline; }

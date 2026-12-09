@@ -1,5 +1,5 @@
-import { AppBadge, AppPageContainer, AppPageHeader, AppPanel, AppSearchInput, AppSelect, AppStack, AppTable, FormatDataType, type AppTableColumn } from "@techraq/ui-react";
-import { RequirePermission, usePagedQuery } from "@techraq-platform/platform";
+import { AppBadge, AppPageContainer, AppPageHeader, AppSearchInput, AppSelect, AppStack, FormatDataType, type AppTableColumn } from "@techraq/ui-react";
+import { RequirePermission, DataTable, usePagedQuery } from "@techraq-platform/platform";
 import { useSearchParams } from "react-router";
 import { requisitionStatus, type RequisitionListItem, type RequisitionStatus } from "../model";
 
@@ -25,7 +25,8 @@ const statusOptions = (Object.keys(requisitionStatus) as RequisitionStatus[]).ma
 export function RequisitionsPage() {
   const [params, setParams] = useSearchParams();
   const status = params.get("status") ?? undefined;
-  const { state, update, query, server } = usePagedQuery<RequisitionListItem>("hyrio-requisitions", "/hyrio/requisitions", { sort: { id: "openedOn", desc: true } }, { status });
+  const paged = usePagedQuery<RequisitionListItem>("hyrio-requisitions", "/hyrio/requisitions", { sort: { id: "openedOn", desc: true } }, { status });
+  const { state, update } = paged;
 
   return (
     <AppPageContainer width="wide">
@@ -50,22 +51,16 @@ export function RequisitionsPage() {
               }}
             />
           </AppStack>
-          <AppPanel flush>
-            <AppTable<RequisitionListItem>
-              id="requisitions"
-              label="Requisitions"
-              hideCaption
-              columns={columns}
-              data={query.data?.items ?? []}
-              getRowId={(r) => r.id}
-              getRowLabel={(r) => r.title}
-              loading={query.isPending}
-              error={query.error}
-              onRetry={() => void query.refetch()}
-              emptyState={{ title: "No requisitions match", description: "Try another search or status." }}
-              server={server}
-            />
-          </AppPanel>
+          <DataTable<RequisitionListItem>
+            id="requisitions"
+            label="Requisitions"
+            itemName="requisitions"
+            columns={columns}
+            paged={paged}
+            getRowId={(r) => r.id}
+            getRowLabel={(r) => r.title}
+            emptyState={{ title: "No requisitions match", description: "Try another search or status." }}
+          />
         </AppStack>
       </RequirePermission>
     </AppPageContainer>

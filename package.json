@@ -13,18 +13,22 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@techraq/ui-react": "file:vendor/techraq-ui-react-0.5.0-dev.b1f43e32.tgz",
     "@azure/msal-browser": "^4.0.0",
     "@hookform/resolvers": "^5.2.0",
+    "@reduxjs/toolkit": "^2.16.0",
     "@tanstack/react-query": "^5.80.0",
     "@tanstack/react-table": "^8.21.3",
+    "@techraq/ui-react": "file:vendor/techraq-ui-react-0.5.0-dev.b1f43e32.tgz",
+    "axios": "^1.22.0",
     "date-fns": "^4.1.0",
     "lucide-react": "^1.0.0",
     "radix-ui": ">=1.7.0 <1.9.0-0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-hook-form": "^7.60.0",
+    "react-redux": "^9.3.1",
     "react-router": "^7.6.0",
+    "react-toastify": "^11.2.0",
     "tailwindcss": "^4.3.0",
     "zod": "^4.0.0"
   },

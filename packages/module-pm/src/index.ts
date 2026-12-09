@@ -1,3 +1,4 @@
+import { pmMocks } from "./mocks";
 import type { ModuleManifest } from "@techraq-platform/platform";
 import { FolderKanban, LayoutDashboard, UsersRound } from "lucide-react";
 
@@ -14,6 +15,7 @@ export const pmModule: ModuleManifest = {
     { id: "pm-projects", label: "All projects", path: "projects", icon: FolderKanban, requires: "pm.projects.read" },
     { id: "pm-resources", label: "Resources", path: "resources", icon: UsersRound, requires: "pm.resources.read" },
   ],
+  mocks: pmMocks,
   routes: [
     { index: true, lazy: async () => ({ Component: (await import("./pages/DashboardPage")).DashboardPage }) },
     { path: "projects", lazy: async () => ({ Component: (await import("./pages/ProjectsPage")).ProjectsPage }) },
