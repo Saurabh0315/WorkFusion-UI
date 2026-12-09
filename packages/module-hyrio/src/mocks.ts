@@ -1,5 +1,5 @@
 import { ApiError, paginate, type MockRoute } from "@techraq-platform/platform";
-import type { CandidateListItem, RequisitionDetail, RequisitionListItem } from "./model";
+import type { CandidateListItem, CandidateRow, InterviewListItem, JobPostingListItem, RequisitionDetail, RequisitionListItem } from "./model";
 
 const employees: { id: string; employeeCode: string; fullName: string; email: string; department: string | null; designation: string | null; location: string | null; joinedOn: string; isActive: boolean }[] = [
   { id: "e1", employeeCode: "EMP-001", fullName: "Asha Rao", email: "asha.rao@example.com", department: "Delivery", designation: "Project Manager", location: "Hyderabad", joinedOn: "2021-04-12", isActive: true },
@@ -23,8 +23,33 @@ const candidates: CandidateListItem[] = [
   { id: "c4", fullName: "Lakshmi Reddy", email: "lakshmi.reddy@example.com", phone: "+91 90000 00004", stage: "Rejected", employeeId: null },
 ];
 
+const candidateRows: CandidateRow[] = [
+  { ...candidates[0]!, role: "Senior React Developer", appliedOn: "2026-10-12" },
+  { ...candidates[1]!, role: "Senior React Developer", appliedOn: "2026-10-08" },
+  { ...candidates[2]!, role: "QA Automation Engineer", appliedOn: "2026-10-27" },
+  { ...candidates[3]!, role: "Finance Analyst", appliedOn: "2026-09-20" },
+  { id: "c5", fullName: "Rohan Mehta", email: "rohan.mehta@example.com", phone: "+91 90000 00005", stage: "Applied", employeeId: null, role: "DevOps Engineer", appliedOn: "2026-11-02" },
+];
+
+const jobPostings: JobPostingListItem[] = [
+  { id: "j1", code: "JOB-201", title: "Senior React Developer", department: "Engineering", location: "Hyderabad", employmentType: "Full time", status: "Published", postedOn: "2026-10-06", applicants: 24 },
+  { id: "j2", code: "JOB-202", title: "QA Automation Engineer", department: "QA", location: "Pune", employmentType: "Full time", status: "Published", postedOn: "2026-10-21", applicants: 11 },
+  { id: "j3", code: "JOB-203", title: "Finance Analyst", department: "Finance", location: "Hyderabad", employmentType: "Contract", status: "Draft", postedOn: "2026-11-01", applicants: 0 },
+  { id: "j4", code: "JOB-204", title: "DevOps Engineer", department: "Engineering", location: "Remote", employmentType: "Full time", status: "Closed", postedOn: "2026-07-02", applicants: 37 },
+];
+
+const interviews: InterviewListItem[] = [
+  { id: "i1", candidate: "Ishaan Gupta", role: "Senior React Developer", interviewer: "Vikram Shah", round: "Technical", mode: "Video", scheduledAt: "2026-12-10T05:30:00Z", status: "Scheduled" },
+  { id: "i2", candidate: "Sana Khan", role: "Senior React Developer", interviewer: "Asha Rao", round: "HR", mode: "On-site", scheduledAt: "2026-12-04T09:00:00Z", status: "Completed" },
+  { id: "i3", candidate: "Dev Patel", role: "QA Automation Engineer", interviewer: "Rahul Verma", round: "Screening", mode: "Phone", scheduledAt: "2026-12-11T11:00:00Z", status: "Scheduled" },
+  { id: "i4", candidate: "Lakshmi Reddy", role: "Finance Analyst", interviewer: "Meera Nair", round: "Technical", mode: "Video", scheduledAt: "2026-11-20T07:00:00Z", status: "Cancelled" },
+];
+
 /** Static API for the hyrio module (used while VITE_USE_MOCK is not "false"). */
 export const hyrioMocks: readonly MockRoute[] = [
+  { method: "GET", path: "/hyrio/candidates", handler: ({ query }) => paginate(query.get("stage") ? candidateRows.filter((c) => c.stage === query.get("stage")) : candidateRows, query) },
+  { method: "GET", path: "/hyrio/job-postings", handler: ({ query }) => paginate(query.get("status") ? jobPostings.filter((j) => j.status === query.get("status")) : jobPostings, query) },
+  { method: "GET", path: "/hyrio/interviews", handler: ({ query }) => paginate(query.get("status") ? interviews.filter((i) => i.status === query.get("status")) : interviews, query) },
   { method: "GET", path: "/hyrio/employees", handler: ({ query }) => paginate(employees, query) },
   {
     method: "GET",

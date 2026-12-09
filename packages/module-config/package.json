@@ -1,0 +1,16 @@
+{
+  "name": "@techraq-platform/module-config",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "dependencies": {
+    "@techraq-platform/platform": "*"
+  },
+  "peerDependencies": {
+    "@techraq/ui-react": "*",
+    "@tanstack/react-query": "^5",
+    "react": "^19.2.0",
+    "react-router": "^7"
+  }
+}

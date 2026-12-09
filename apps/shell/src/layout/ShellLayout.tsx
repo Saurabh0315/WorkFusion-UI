@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppBadge, AppErrorBoundary, AppErrorState, AppLayout, AppList, AppLoadingState, AppNotificationBell, AppPopover, AppSearchInput, AppTopProgressBar, type AppListItem, type NavGroup } from "@techraq/ui-react";
-import { api, clearMe, setMe, useAppDispatch, useAppSelector, type Me, type ModuleManifest } from "@techraq-platform/platform";
+import { api, clearMe, setMe, useAppDispatch, useAppSelector, type Me, type ModuleManifest, type ModuleNavItem } from "@techraq-platform/platform";
 import { useIsFetching } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Bell, Home, LayoutGrid, LogOut, Search, SlidersHorizontal, UserRound } from "lucide-react";
@@ -50,28 +50,32 @@ function joinPath(base: string, path: string) {
 }
 
 function buildNav(me: Me, pathname: string): NavGroup[] {
-  const visible = (m: ModuleManifest) => me.permissions.includes(m.requires);
+  const visibleModules = modules.filter((m) => me.permissions.includes(m.requires));
+  const allowed = (item: ModuleNavItem) => item.requires === undefined || me.permissions.includes(item.requires);
+  const toItem = (m: ModuleManifest, item: ModuleNavItem) => {
+    const href = joinPath(m.basePath, item.path);
+    const Icon = item.icon ?? LayoutGrid;
+    return {
+      id: item.id,
+      label: item.label,
+      href,
+      icon: <Icon aria-hidden="true" />,
+      current: item.path === "" ? pathname === m.basePath : pathname === href || pathname.startsWith(`${href}/`),
+    };
+  };
+  // Pinned items (a module's Dashboard) sit under Home; the rest sit under their module's heading.
+  const pinned = visibleModules.flatMap((m) => m.nav.filter((item) => item.pinned && allowed(item)).map((item) => toItem(m, item)));
   return [
-    { id: "home", items: [{ id: "home", label: "Home", href: "/", current: pathname === "/", icon: <Home aria-hidden="true" /> }] },
-    ...modules.filter(visible).map<NavGroup>((m) => ({
-      id: m.id,
-      label: m.label,
-      collapsible: true,
-      defaultOpen: true,
-      items: m.nav
-        .filter((item) => item.requires === undefined || me.permissions.includes(item.requires))
-        .map((item) => {
-          const href = joinPath(m.basePath, item.path);
-          const Icon = item.icon ?? LayoutGrid;
-          return {
-            id: item.id,
-            label: item.label,
-            href,
-            icon: <Icon aria-hidden="true" />,
-            current: item.path === "" ? pathname === m.basePath : pathname === href || pathname.startsWith(`${href}/`),
-          };
-        }),
-    })),
+    { id: "home", items: [{ id: "home", label: "Home", href: "/", current: pathname === "/", icon: <Home aria-hidden="true" /> }, ...pinned] },
+    ...visibleModules
+      .map<NavGroup>((m) => ({
+        id: m.id,
+        label: m.label,
+        collapsible: true,
+        defaultOpen: true,
+        items: m.nav.filter((item) => !item.pinned && allowed(item)).map((item) => toItem(m, item)),
+      }))
+      .filter((group) => group.items.length > 0),
   ];
 }
 

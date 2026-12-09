@@ -11,6 +11,7 @@
     "@techraq-platform/platform": "*",
     "@techraq-platform/module-pm": "*",
     "@techraq-platform/module-hyrio": "*",
-    "@techraq-platform/module-infra": "*"
+    "@techraq-platform/module-infra": "*",
+    "@techraq-platform/module-config": "*"
   }
 }

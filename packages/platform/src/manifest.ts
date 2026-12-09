@@ -11,6 +11,8 @@ export interface ModuleNavItem {
   icon?: ComponentType<{ "aria-hidden"?: boolean | "true" }>;
   /** Permission needed to see the item; the module's `requires` always applies. */
   requires?: string;
+  /** Show the item in the top group under Home instead of under the module's own heading. */
+  pinned?: boolean;
 }
 
 /**

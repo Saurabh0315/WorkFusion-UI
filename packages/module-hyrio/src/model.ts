@@ -41,3 +41,45 @@ export interface CandidateListItem {
 export interface RequisitionDetail extends Omit<RequisitionListItem, "candidateCount" | "interviewCount"> {
   candidates: CandidateListItem[];
 }
+
+export type JobPostingStatus = "Draft" | "Published" | "Closed";
+export const jobPostingStatus: Record<JobPostingStatus, { label: string; tone: "ok" | "warn" | "mute" }> = {
+  Draft: { label: "Draft", tone: "warn" },
+  Published: { label: "Published", tone: "ok" },
+  Closed: { label: "Closed", tone: "mute" },
+};
+
+export interface JobPostingListItem {
+  id: string;
+  code: string;
+  title: string;
+  department: string;
+  location: string;
+  employmentType: string;
+  status: JobPostingStatus;
+  postedOn: string; // yyyy-MM-dd
+  applicants: number;
+}
+
+export type InterviewStatus = "Scheduled" | "Completed" | "Cancelled";
+export const interviewStatus: Record<InterviewStatus, { label: string; tone: "info" | "ok" | "mute" }> = {
+  Scheduled: { label: "Scheduled", tone: "info" },
+  Completed: { label: "Completed", tone: "ok" },
+  Cancelled: { label: "Cancelled", tone: "mute" },
+};
+
+export interface InterviewListItem {
+  id: string;
+  candidate: string;
+  role: string;
+  interviewer: string;
+  round: string;
+  mode: "Video" | "On-site" | "Phone";
+  scheduledAt: string; // UTC ISO instant
+  status: InterviewStatus;
+}
+
+export interface CandidateRow extends CandidateListItem {
+  role: string;
+  appliedOn: string; // yyyy-MM-dd
+}

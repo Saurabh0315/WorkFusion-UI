@@ -6,13 +6,20 @@ const me: Me = {
   email: "demo.admin@example.com",
   employeeId: "e1",
   roles: ["Administrator"],
-  modules: ["pm", "hyrio", "infra"],
+  modules: ["pm", "hyrio", "infra", "config"],
   permissions: [
     "pm.access", "pm.projects.read", "pm.resources.read",
-    "hyrio.access", "hyrio.employees.read", "hyrio.requisitions.read", "hyrio.candidates.read", "hyrio.hire",
-    "infra.access", "infra.users.read", "infra.roles.read", "infra.assets.read", "infra.assets.write",
+    "hyrio.access", "hyrio.employees.read", "hyrio.requisitions.read", "hyrio.candidates.read", "hyrio.hire", "hyrio.jobpostings.read", "hyrio.interviews.read",
+    "infra.access", "infra.users.read", "infra.roles.read", "infra.assets.read", "infra.assets.write", "infra.repairs.read", "config.access", "config.settings.read",
   ],
 };
+
+const repairs = [
+  { id: "rp1", assetTag: "LAP-0007", assetName: "Dell Latitude 7420", issue: "Battery not charging", vendor: "Dell Service Centre", sentOn: "2026-11-18", returnedOn: null, cost: 0, status: "InRepair" },
+  { id: "rp2", assetTag: "LAP-0012", assetName: "MacBook Pro 14", issue: "Cracked screen", vendor: "Apple Authorised", sentOn: "2026-10-02", returnedOn: "2026-10-15", cost: 18500, status: "Repaired" },
+  { id: "rp3", assetTag: "MON-0003", assetName: "LG 27 inch monitor", issue: "No display", vendor: "LG Service", sentOn: "2026-09-10", returnedOn: "2026-09-24", cost: 0, status: "Unrepairable" },
+  { id: "rp4", assetTag: "PHN-0002", assetName: "Pixel 8", issue: "Speaker failure", vendor: "Google Support", sentOn: "2026-08-22", returnedOn: "2026-09-01", cost: 4200, status: "Repaired" },
+];
 
 const users = [
   { id: "u1", displayName: "Demo Admin", email: "demo.admin@example.com", isActive: true, signedIn: true, roles: ["Administrator"] },
@@ -70,6 +77,11 @@ export const infraMocks: readonly MockRoute[] = [
       inRepair: assets.filter((a) => a.status === "InRepair").length,
       totalCost: assets.reduce((sum, a) => sum + a.cost, 0),
     }),
+  },
+  {
+    method: "GET",
+    path: "/infra/repairs",
+    handler: ({ query }) => paginate(query.get("status") ? repairs.filter((r) => r.status === query.get("status")) : repairs, query),
   },
   {
     method: "GET",

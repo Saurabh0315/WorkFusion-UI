@@ -1,6 +1,6 @@
 import { hyrioMocks } from "./mocks";
 import type { ModuleManifest } from "@techraq-platform/platform";
-import { Briefcase, ClipboardList, Users } from "lucide-react";
+import { Briefcase, CalendarClock, FileText, UserSearch, Users } from "lucide-react";
 
 /** Hyrio: Hiring (requisitions, candidates, hire) and HRMS (employees, departments). API: /api/hyrio. */
 export const hyrioModule: ModuleManifest = {
@@ -11,7 +11,9 @@ export const hyrioModule: ModuleManifest = {
   icon: Briefcase,
   description: "Hiring and HRMS: requisitions, candidates and employees",
   nav: [
-    { id: "hyrio-requisitions", label: "Requisitions", path: "requisitions", icon: ClipboardList, requires: "hyrio.requisitions.read" },
+    { id: "hyrio-candidates", label: "Candidates", path: "candidates", icon: UserSearch, requires: "hyrio.candidates.read" },
+    { id: "hyrio-job-postings", label: "Job postings", path: "job-postings", icon: FileText, requires: "hyrio.jobpostings.read" },
+    { id: "hyrio-interviews", label: "Interviews", path: "interviews", icon: CalendarClock, requires: "hyrio.interviews.read" },
     { id: "hyrio-employees", label: "Employees", path: "employees", icon: Users, requires: "hyrio.employees.read" },
   ],
   mocks: hyrioMocks,
@@ -19,21 +21,13 @@ export const hyrioModule: ModuleManifest = {
     { index: true, lazy: async () => ({ Component: (await import("./pages/RequisitionsPage")).RequisitionsPage }) },
     { path: "requisitions", lazy: async () => ({ Component: (await import("./pages/RequisitionsPage")).RequisitionsPage }) },
     { path: "requisitions/:id", lazy: async () => ({ Component: (await import("./pages/RequisitionDetailPage")).RequisitionDetailPage }) },
+    { path: "candidates", lazy: async () => ({ Component: (await import("./pages/CandidatesPage")).CandidatesPage }) },
+    { path: "job-postings", lazy: async () => ({ Component: (await import("./pages/JobPostingsPage")).JobPostingsPage }) },
+    { path: "interviews", lazy: async () => ({ Component: (await import("./pages/InterviewsPage")).InterviewsPage }) },
     { path: "employees", lazy: async () => ({ Component: (await import("./pages/EmployeesPage")).EmployeesPage }) },
   ],
 };
 
 
-
-// const hyrioModule :any =[
-//   Candidates, Job Postings,Interviews ,
-// ]
-// const InfrastructureModule :any =[
-//   Assets, Repair History
-// ]
-
-// Const SettingsModule :any =[
-//   Masters,Role Configuration,User Management,Audit Logs,Email Templates,Category Management,
-// ]
 
 
