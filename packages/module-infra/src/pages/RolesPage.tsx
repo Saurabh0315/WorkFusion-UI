@@ -79,9 +79,6 @@ export function RolesPage() {
   const [savedResources, setSavedResources] = useState<string[]>([
     ...initialResources,
   ]);
-  const [moduleName, setModuleName] = useState("");
-  const [creatingModule, setCreatingModule] = useState(false);
-  const [moduleError, setModuleError] = useState("");
   const [role, setRole] = useState<Role>(initialRoles[0]);
   const [saved, setSaved] = useState<Matrix>(initial);
   const [draft, setDraft] = useState<Matrix>(initial);
@@ -141,31 +138,6 @@ export function RolesPage() {
     setName("");
     setCreating(false);
     setError("");
-    setMessage("");
-  }
-  function createModule() {
-    if (!canManageRoles) return;
-    const clean = moduleName.trim();
-    if (
-      !clean ||
-      resources.some((r) => r.toLowerCase() === clean.toLowerCase()) ||
-      ["__proto__", "constructor", "prototype"].includes(clean.toLowerCase())
-    ) {
-      setModuleError("Enter a unique, valid module name.");
-      return;
-    }
-    setResources((prev) => [...prev, clean]);
-    setDraft((prev) =>
-      Object.fromEntries(
-        Object.entries(prev).map(([r, grants]) => [
-          r,
-          { ...grants, [clean]: empty() },
-        ]),
-      ),
-    );
-    setModuleName("");
-    setCreatingModule(false);
-    setModuleError("");
     setMessage("");
   }
   const changes =
@@ -356,44 +328,6 @@ export function RolesPage() {
                   accessible modules
                 </span>
               </div>
-              {/* {canManageRoles && (
-                <div className="wf-rbac-rolehead">
-                  <h3>Data / Modules</h3>
-                  <button
-                    type="button"
-                    className="primary"
-                    onClick={() => {
-                      setCreatingModule((v) => !v);
-                      setModuleError("");
-                    }}
-                  >
-                    {creatingModule ? "Cancel" : "+ Create Module"}
-                  </button>
-                </div>
-              )}
-              {canManageRoles && creatingModule && (
-                <form
-                  className="wf-rbac-form"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    createModule();
-                    }}
-                >
-                  <label>
-                    Module name
-                    <input
-                      required
-                      maxLength={60}
-                      value={moduleName}
-                      onChange={(e) => setModuleName(e.target.value)}
-                    />
-                  </label>
-                  {moduleError && <span role="alert">{moduleError}</span>}
-                  <button className="primary" type="submit">
-                    Create module
-                  </button>
-                </form>
-              )} */}
               <div className="wf-rbac-toolbar">
                 <input
                   aria-label="Search data modules"
