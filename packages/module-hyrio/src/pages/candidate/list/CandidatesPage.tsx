@@ -92,8 +92,9 @@ export function CandidatesPage() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const res = await getCandidateslist<CandidateApiRow>();
-      const list: CandidateApiRow[] = Array.isArray(res) ? res : res.items;
+      const res:any = await getCandidateslist<CandidateApiRow>();
+    
+      const list: CandidateApiRow[] = Array.isArray(res) ? res : res.result ?? [];
       setData(list.map<CandidateListRow>(({ candidateId, skillset, status, ...rest }) => ({ ...rest, id: String(candidateId), skillset: skillset ?? "", status: status ?? "" })));
     } catch (err) {
       setError(err instanceof Error ? err : new Error("The candidates could not be loaded."));
