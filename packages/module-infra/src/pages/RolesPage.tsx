@@ -73,17 +73,154 @@ function initial(): Matrix {
   // matrix.CEO.Employee = { ...empty(), View: true, scope: "Organization" };
   return matrix;
 }
+
+const storageKey = "workfusion.infra.role-permissions.v1";
+
+type RoleSettings = {
+  resources: string[];
+  matrix: Matrix;
+};
+
+type LoadedRoleSettings = {
+  settings: RoleSettings;
+  message: string;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isSafeKey(value: string): boolean {
+  return !["__proto__", "constructor", "prototype"].includes(
+    value.toLowerCase(),
+  );
+}
+
+function isNonEmptyStringArray(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every(
+      (item) =>
+        typeof item === "string" && item.trim().length > 0 && isSafeKey(item),
+    ) &&
+    new Set(value).size === value.length
+  );
+}
+
+function isGrant(value: unknown): value is Grant {
+  return (
+    isRecord(value) &&
+    actions.every((action) => typeof value[action] === "boolean") &&
+    typeof value.scope === "string" &&
+    scopes.some((scope) => scope === value.scope)
+  );
+}
+
+function defaultRoleSettings(): RoleSettings {
+  return { resources: [...initialResources], matrix: initial() };
+}
+
+function loadRoleSettings(): LoadedRoleSettings {
+  const defaults = defaultRoleSettings();
+  let serialized: string | null;
+  try {
+    serialized = window.localStorage.getItem(storageKey);
+  } catch (error) {
+    if (error instanceof DOMException) {
+      return {
+        settings: defaults,
+        message: "Browser storage is unavailable; role changes cannot be saved.",
+      };
+    }
+    throw error;
+  }
+  if (serialized === null) return { settings: defaults, message: "" };
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(serialized);
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      return {
+        settings: defaults,
+        message: "Saved role data is invalid; default roles are shown.",
+      };
+    }
+    throw error;
+  }
+
+  if (
+    !isRecord(parsed) ||
+    !isNonEmptyStringArray(parsed.resources) ||
+    !isRecord(parsed.matrix)
+  ) {
+    return {
+      settings: defaults,
+      message: "Saved role data is invalid; default roles are shown.",
+    };
+  }
+
+  const roleEntries: Array<[Role, Record<Resource, Grant>]> = [];
+  for (const [role, roleResources] of Object.entries(parsed.matrix)) {
+    if (
+      !role.trim() ||
+      !isSafeKey(role) ||
+      !isRecord(roleResources) ||
+      Object.keys(roleResources).length !== parsed.resources.length
+    ) {
+      return {
+        settings: defaults,
+        message: "Saved role data is invalid; default roles are shown.",
+      };
+    }
+    const grantEntries: Array<[Resource, Grant]> = [];
+    for (const resource of parsed.resources) {
+      const grant = roleResources[resource];
+      if (!isGrant(grant)) {
+        return {
+          settings: defaults,
+          message: "Saved role data is invalid; default roles are shown.",
+        };
+      }
+      grantEntries.push([resource, grant]);
+    }
+    roleEntries.push([
+      role,
+      Object.fromEntries(grantEntries) as Record<Resource, Grant>,
+    ]);
+  }
+
+  if (roleEntries.length === 0) {
+    return {
+      settings: defaults,
+      message: "Saved role data is invalid; default roles are shown.",
+    };
+  }
+
+  return {
+    settings: {
+      resources: parsed.resources,
+      matrix: Object.fromEntries(roleEntries) as Matrix,
+    },
+    message: "",
+  };
+}
+
 export function RolesPage() {
   const canManageRoles = useHasPermission("infra.roles.manage");
-  const [resources, setResources] = useState<string[]>([...initialResources]);
-  const [savedResources, setSavedResources] = useState<string[]>([
-    ...initialResources,
-  ]);
-  const [role, setRole] = useState<Role>(initialRoles[0]);
-  const [saved, setSaved] = useState<Matrix>(initial);
-  const [draft, setDraft] = useState<Matrix>(initial);
+  const [loadedSettings] = useState(loadRoleSettings);
+  const [resources, setResources] = useState(loadedSettings.settings.resources);
+  const [savedResources, setSavedResources] = useState(
+    loadedSettings.settings.resources,
+  );
+  const [role, setRole] = useState<Role>(
+    Object.keys(loadedSettings.settings.matrix)[0],
+  );
+  const [saved, setSaved] = useState(loadedSettings.settings.matrix);
+  const [draft, setDraft] = useState(loadedSettings.settings.matrix);
   const [search, setSearch] = useState("");
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(loadedSettings.message);
   const roles = Object.keys(draft);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
@@ -173,6 +310,25 @@ export function RolesPage() {
     if (!next.View) next.scope = "None";
     else if (next.scope === "None") next.scope = "Own";
     update(resource, next);
+  }
+
+  function saveChanges() {
+    if (!canManageRoles) return;
+    try {
+      window.localStorage.setItem(
+        storageKey,
+        JSON.stringify({ resources, matrix: draft }),
+      );
+    } catch (error) {
+      if (error instanceof DOMException) {
+        setMessage("Could not save roles to this browser. Check storage and retry.");
+        return;
+      }
+      throw error;
+    }
+    setSavedResources([...resources]);
+    setSaved(draft);
+    setMessage("Changes saved in this browser.");
   }
 
   return (
@@ -435,12 +591,7 @@ export function RolesPage() {
                   type="button"
                   className="primary"
                   disabled={!canManageRoles || !changes}
-                  onClick={() => {
-                    if (!canManageRoles) return;
-                    setSavedResources(resources);
-                    setSaved(draft);
-                    setMessage("Preview changes saved for this session only.");
-                  }}
+                  onClick={saveChanges}
                 >
                   Save changes{changes ? ` (${changes})` : ""}
                 </button>
