@@ -15,7 +15,7 @@ import {
   useUiToast,
   type AppTableColumn,
 } from "@techraq/ui-react";
-import { api, ApiError, DataTable, RequirePermission, useHasPermission, usePagedQuery } from "@techraq-platform/platform";
+import { ApiError, DataTable, getAssetSummary, returnAssetToStock, RequirePermission, useHasPermission, usePagedQuery } from "@techraq-platform/platform";
 import { Plus } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { categoryLabel, inr, statusMeta, type AssetCategory, type AssetListItem, type AssetStatus, type AssetSummary } from "../../model";
@@ -29,13 +29,13 @@ export function AssetsPage() {
   const toast = useUiToast();
   const confirm = useConfirm();
   const queryClient = useQueryClient();
-  const summary = useQuery({ queryKey: ["infra-assets-summary"], queryFn: ({ signal }) => api.get<AssetSummary>("/infra/assets/summary", signal) });
+  const summary = useQuery({ queryKey: ["infra-assets-summary"], queryFn: ({ signal }) => getAssetSummary<AssetSummary>(signal) });
   const paged = usePagedQuery<AssetListItem>("infra-assets", "/infra/assets", { sort: { id: "tag", desc: false } }, { status, category });
 
   const { state, update } = paged;
 
   const returnAsset = useMutation({
-    mutationFn: (asset: AssetListItem) => api.post<void>(`/infra/assets/${asset.id}/return`, {}),
+    mutationFn: (asset: AssetListItem) => returnAssetToStock(asset.id),
     onSuccess: (_, asset) => {
       toast.success(`${asset.tag} is back in stock`);
       void queryClient.invalidateQueries({ queryKey: ["infra-assets"] });

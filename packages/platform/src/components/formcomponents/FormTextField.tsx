@@ -1,5 +1,4 @@
 import {
-  AppGridItem,
   AppTextBox,
   type AppTextBoxProps,
 } from "@techraq/ui-react";
@@ -10,7 +9,7 @@ import {
   type Path,
 } from "react-hook-form";
 import { FieldBox } from "./FieldBox";
-import { fieldStyles, type FieldColumns } from "../uistyles";
+import { fieldStyles } from "../uistyles";
 
 type Bound =
   | "id"
@@ -29,20 +28,16 @@ export type FormTextFieldProps<T extends FieldValues> = Omit<
   /** `control` from react-hook-form's `useForm`. */
   control: Control<T>;
   name: Path<T>;
-  /** Columns of the form's 12-column AppGrid (default: half a row). */
-  columns?: FieldColumns;
 };
 
 /** A one-line text, email, password or search box bound to a react-hook-form field. */
 export function FormTextField<T extends FieldValues>({
   control,
   name,
-  columns,
   ...props
 }: FormTextFieldProps<T>) {
-  const { columns: styleColumns, css, ...style } = fieldStyles.text;
+  const { css, ...style } = fieldStyles.text;
   return (
-    <AppGridItem span={columns ?? styleColumns}>
       <FieldBox css={css}>
         <Controller
           control={control}
@@ -64,6 +59,5 @@ export function FormTextField<T extends FieldValues>({
           )}
         />
       </FieldBox>
-    </AppGridItem>
   );
 }

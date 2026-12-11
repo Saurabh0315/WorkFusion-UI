@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppBadge, AppPageContainer, AppPageHeader, AppPanel, AppTable, FormatDataType, type AppTableColumn } from "@techraq/ui-react";
-import { api, RequirePermission } from "@techraq-platform/platform";
+import { getRoles, RequirePermission } from "@techraq-platform/platform";
 
 interface RoleListItem {
   id: string;
@@ -25,7 +25,7 @@ const columns: AppTableColumn<RoleListItem>[] = [
 ];
 
 export function RolesPage() {
-  const roles = useQuery({ queryKey: ["infra-roles"], queryFn: ({ signal }) => api.get<RoleListItem[]>("/infra/roles", signal) });
+  const roles = useQuery({ queryKey: ["infra-roles"], queryFn: ({ signal }) => getRoles<RoleListItem[]>(signal) });
 
   return (
     <AppPageContainer width="wide">

@@ -1,4 +1,3 @@
-import { hyrioMocks } from "./mocks";
 import type { ModuleManifest } from "@techraq-platform/platform";
 import { Briefcase, CalendarClock, FileText, UserSearch, Users } from "lucide-react";
 
@@ -16,12 +15,13 @@ export const hyrioModule: ModuleManifest = {
     { id: "hyrio-interviews", label: "Interviews", path: "interviews", icon: CalendarClock, requires: "hyrio.interviews.read" },
     { id: "hyrio-employees", label: "Employees", path: "employees", icon: Users, requires: "hyrio.employees.read" },
   ],
-  mocks: hyrioMocks,
   routes: [
     { index: true, lazy: async () => ({ Component: (await import("./pages/RequisitionsPage")).RequisitionsPage }) },
     { path: "requisitions", lazy: async () => ({ Component: (await import("./pages/RequisitionsPage")).RequisitionsPage }) },
     { path: "requisitions/:id", lazy: async () => ({ Component: (await import("./pages/RequisitionDetailPage")).RequisitionDetailPage }) },
-    { path: "candidates", lazy: async () => ({ Component: (await import("./pages/CandidatesPage")).CandidatesPage }) },
+    { path: "candidates", lazy: async () => ({ Component: (await import("./pages/candidate/list/CandidatesPage")).CandidatesPage }) },
+    { path: "candidates/new", lazy: async () => ({ Component: (await import("./pages/candidate/add/CandidateAddPage")).CandidateAddPage }) },
+    { path: "candidates/:id/edit", lazy: async () => ({ Component: (await import("./pages/candidate/edit/CandidateEditPage")).CandidateEditPage }) },
     { path: "job-postings", lazy: async () => ({ Component: (await import("./pages/JobPostingsPage")).JobPostingsPage }) },
     { path: "interviews", lazy: async () => ({ Component: (await import("./pages/InterviewsPage")).InterviewsPage }) },
     { path: "employees", lazy: async () => ({ Component: (await import("./pages/EmployeesPage")).EmployeesPage }) },

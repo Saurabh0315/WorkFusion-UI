@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
-import { api, toQueryString, type PagedResult } from "./api";
+import { apiGet, toQueryString, type PagedResult } from "./apiconfig";
 
 export interface TableQueryState {
   page: number;
@@ -37,7 +37,7 @@ export function usePagedQuery<T>(key: string, path: string, defaults: Partial<Ta
   const query = useQuery({
     queryKey: [key, state, extra],
     queryFn: ({ signal }) =>
-      api.get<PagedResult<T>>(
+      apiGet<PagedResult<T>>(
         `${path}${toQueryString({
           page: state.page,
           pageSize: state.pageSize,

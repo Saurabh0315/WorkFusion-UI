@@ -9,7 +9,7 @@ import type { FieldWidth } from "@techraq/ui-react";
  * fonts come from the theme tokens (apps/shell/src/theme.ts, apps/shell/src/index.css). What can be
  * set per field kind are the props below. A single field can still override any of them:
  *
- *   <FormTextField control={control} name="code" label="Code" width="sm" columns={fieldColumns.third} />
+ *   <FormTextField control={control} name="code" label="Code" width="sm" />
  */
 
 /**
@@ -19,16 +19,22 @@ import type { FieldWidth } from "@techraq/ui-react";
  */
 export type FieldCss = Record<`--${string}`, string>;
 
-/** How many of the form's 12 grid columns a field takes. */
+/**
+ * How much of the form's 12-column grid a field takes, at each screen size (phone, small, large).
+ * The form components do not lay themselves out: the page puts each in an `AppGridItem`,
+ * `<AppGridItem span={fieldColumns.third}>`, or writes its own span such as `{ base: 12, md: 6, xl: 3 }`.
+ */
 export const fieldColumns = {
   /** Full row. */
   full: 12,
-  /** Half a row: two fields side by side (full width on phones). */
-  half: 6,
-  /** A third of a row. */
-  third: 4,
-  /** A quarter of a row. */
-  quarter: 3,
+  /** Half a row from the small breakpoint up; a full row on phones. */
+  half: { base: 12, sm: 6 },
+  /** A third of a row from the large breakpoint, half on small screens, full on phones. */
+  third: { base: 12, sm: 6, lg: 4 },
+  /** Two thirds of a row from the large breakpoint; a full row below. */
+  twoThirds: { base: 12, lg: 8 },
+  /** A quarter of a row from the large breakpoint, half on small screens, full on phones. */
+  quarter: { base: 12, sm: 6, lg: 3 },
 } as const;
 
 export type FieldColumns = (typeof fieldColumns)[keyof typeof fieldColumns];
@@ -40,8 +46,6 @@ export type FieldColumns = (typeof fieldColumns)[keyof typeof fieldColumns];
 export interface TextFieldStyle {
   /** Your own CSS tokens for this kind of field (see FieldCss). */
   css: FieldCss;
-  /** Grid columns of the field (1 to 12). */
-  columns: FieldColumns;
   /** How wide the box is inside its column: "full" | "lg" | "md" | "sm" | "xs". */
   width: FieldWidth;
   /** An "x" button that clears the text. */
@@ -51,7 +55,6 @@ export interface TextFieldStyle {
 export interface SelectFieldStyle {
   /** Your own CSS tokens for this kind of field (see FieldCss). */
   css: FieldCss;
-  columns: FieldColumns;
   width: FieldWidth;
   /** "md" is the normal control height; "sm" is compact. */
   size: "md" | "sm";
@@ -64,7 +67,6 @@ export interface SelectFieldStyle {
 export interface MultiSelectFieldStyle {
   /** Your own CSS tokens for this kind of field (see FieldCss). */
   css: FieldCss;
-  columns: FieldColumns;
   width: FieldWidth;
   /** A clear button that empties the selection. */
   clearable: boolean;
@@ -79,14 +81,12 @@ export interface MultiSelectFieldStyle {
 export interface NumberFieldStyle {
   /** Your own CSS tokens for this kind of field (see FieldCss). */
   css: FieldCss;
-  columns: FieldColumns;
   width: FieldWidth;
 }
 
 export interface DateFieldStyle {
   /** Your own CSS tokens for this kind of field (see FieldCss). */
   css: FieldCss;
-  columns: FieldColumns;
   width: FieldWidth;
   /** A clear button that empties the date. */
   clearable: boolean;
@@ -95,7 +95,6 @@ export interface DateFieldStyle {
 export interface FileFieldStyle {
   /** Your own CSS tokens for this kind of field (see FieldCss). */
   css: FieldCss;
-  columns: FieldColumns;
   /** List the files that were refused (too big, wrong type) under the field. */
   showRejections: boolean;
 }
@@ -103,7 +102,6 @@ export interface FileFieldStyle {
 export interface CheckboxFieldStyle {
   /** Your own CSS tokens for this kind of field (see FieldCss). */
   css: FieldCss;
-  columns: FieldColumns;
   width: FieldWidth;
 }
 
@@ -123,14 +121,12 @@ export interface FieldStyles {
 
 export const textFieldStyle: TextFieldStyle = {
   css: {},
-  columns: fieldColumns.half,
   width: "full",
   clearable: false,
 };
 
 export const selectFieldStyle: SelectFieldStyle = {
   css: {},
-  columns: fieldColumns.half,
   width: "full",
   size: "md",
   clearable: true,
@@ -139,7 +135,6 @@ export const selectFieldStyle: SelectFieldStyle = {
 
 export const multiSelectFieldStyle: MultiSelectFieldStyle = {
   css: {},
-  columns: fieldColumns.half,
   width: "full",
   clearable: true,
   searchable: true,
@@ -149,26 +144,22 @@ export const multiSelectFieldStyle: MultiSelectFieldStyle = {
 
 export const numberFieldStyle: NumberFieldStyle = {
   css: {},
-  columns: fieldColumns.half,
   width: "full",
 };
 
 export const dateFieldStyle: DateFieldStyle = {
   css: {},
-  columns: fieldColumns.half,
   width: "full",
   clearable: true,
 };
 
 export const fileFieldStyle: FileFieldStyle = {
   css: {},
-  columns: fieldColumns.half,
   showRejections: true,
 };
 
 export const checkboxFieldStyle: CheckboxFieldStyle = {
   css: {},
-  columns: fieldColumns.full,
   width: "full",
 };
 

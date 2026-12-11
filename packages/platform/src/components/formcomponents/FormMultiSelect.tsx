@@ -1,5 +1,4 @@
 import {
-  AppGridItem,
   AppMultiSelect,
   type AppMultiSelectProps,
 } from "@techraq/ui-react";
@@ -10,7 +9,7 @@ import {
   type Path,
 } from "react-hook-form";
 import { FieldBox } from "./FieldBox";
-import { fieldStyles, type FieldColumns } from "../uistyles";
+import { fieldStyles } from "../uistyles";
 
 type Bound = "id" | "name" | "value" | "onValueChange" | "onBlur" | "error";
 
@@ -20,19 +19,16 @@ export type FormMultiSelectProps<T extends FieldValues> = Omit<
 > & {
   control: Control<T>;
   name: Path<T>;
-  columns?: FieldColumns;
 };
 
 /** Pick several options from a searchable list, bound to a react-hook-form field (the form holds a list of values). */
 export function FormMultiSelect<T extends FieldValues>({
   control,
   name,
-  columns,
   ...props
 }: FormMultiSelectProps<T>) {
-  const { columns: styleColumns, css, ...style } = fieldStyles.multiSelect;
+  const { css, ...style } = fieldStyles.multiSelect;
   return (
-    <AppGridItem span={columns ?? styleColumns}>
       <FieldBox css={css}>
         <Controller
           control={control}
@@ -53,6 +49,5 @@ export function FormMultiSelect<T extends FieldValues>({
           )}
         />
       </FieldBox>
-    </AppGridItem>
   );
 }

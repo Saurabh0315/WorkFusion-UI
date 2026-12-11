@@ -1,3 +1,5 @@
+/* DM Sans, self-hosted (the files are in ./styles/fonts). */
+@import "./styles/fonts.css";
 @import "tailwindcss";
 @import "@techraq/ui-react/theme.css";
 @import "virtual:techraq-sources.css";
@@ -23,12 +25,13 @@
   --tr-button-radius: var(--tr-radius);
 }
 
-/* Lists: a quiet uppercase header over roomy rows. */
+/* Lists: bold, normal-case headers on the page surface over plain rows. */
 :root {
-  --tr-table-header-transform: uppercase;
-  --tr-table-header-tracking: 0.08em;
-  --tr-table-header-size: 0.6875rem;
+  --tr-table-header-transform: none;
+  --tr-table-header-tracking: normal;
+  --tr-table-header-size: 0.875rem;
   --tr-table-header-weight: 600;
+  --tr-table-header-bg: var(--tr-surface);
 }
 
 /* A shorter top bar on phones. */

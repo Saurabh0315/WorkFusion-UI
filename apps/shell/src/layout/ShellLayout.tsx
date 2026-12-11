@@ -1,12 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
-import { AppBadge, AppErrorBoundary, AppErrorState, AppLayout, AppList, AppLoadingState, AppNotificationBell, AppPopover, AppSearchInput, AppTopProgressBar, type AppListItem, type NavGroup } from "@techraq/ui-react";
-import { api, clearMe, setMe, useAppDispatch, useAppSelector, type Me, type ModuleManifest, type ModuleNavItem } from "@techraq-platform/platform";
+import { AppBadge, AppErrorBoundary, AppLayout, AppList, AppLoadingState, AppNotificationBell, AppPopover, AppSearchInput, AppTopProgressBar, type AppListItem, type NavGroup } from "@techraq/ui-react";
+import { clearMe, setMe, useAppDispatch, useAppSelector, type Me, type ModuleManifest, type ModuleNavItem } from "@techraq-platform/platform";
 import { useIsFetching } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Bell, Home, LayoutGrid, LogOut, Search, SlidersHorizontal, UserRound } from "lucide-react";
 import { useState } from "react";
 import { Outlet, useLocation, useNavigation } from "react-router";
 import { modules } from "../modules";
+import { currentUser } from "../currentUser";
 import { useAuthSession } from "./session";
 
 /** Static for now; replace with the notifications API when it exists. */
@@ -94,15 +94,12 @@ export function ShellLayout() {
   const session = useAuthSession();
   const dispatch = useAppDispatch();
   const stored = useAppSelector((state) => state.auth.me);
-  const me = useQuery({ queryKey: ["infra-me"], queryFn: ({ signal }) => api.get<Me>("/infra/me", signal), staleTime: 5 * 60_000 });
-
   // The signed-in user lives in the Redux store, so every module reads it with useMe().
   useEffect(() => {
-    if (me.data) dispatch(setMe(me.data));
-  }, [me.data, dispatch]);
+    dispatch(setMe(currentUser));
+  }, [dispatch]);
 
-  if (me.isError) return <AppErrorState error={me.error} onRetry={() => void me.refetch()} title="Couldn't load your access" />;
-  if (me.isPending || !stored) return <AppLoadingState label="Signing you in" />;
+  if (!stored) return <AppLoadingState label="Signing you in" />;
   const user = stored;
 
   const initials = user.displayName.split(" ").map((p) => p[0]).slice(0, 2).join("").toUpperCase();

@@ -1,6 +1,5 @@
 import {
   AppFileInput,
-  AppGridItem,
   type AppFileInputProps,
 } from "@techraq/ui-react";
 import {
@@ -10,7 +9,7 @@ import {
   type Path,
 } from "react-hook-form";
 import { FieldBox } from "./FieldBox";
-import { fieldStyles, type FieldColumns } from "../uistyles";
+import { fieldStyles } from "../uistyles";
 
 type Bound =
   "id" | "name" | "value" | "onValueChange" | "onBlur" | "error" | "multiple";
@@ -23,7 +22,6 @@ export type FormFileUploadProps<T extends FieldValues> = Omit<
   name: Path<T>;
   /** Several files: the form then holds a list of file items instead of one (or null). */
   multiple?: boolean;
-  columns?: FieldColumns;
 };
 
 /** Choose one file (or several) for a FormData upload, bound to a react-hook-form field. Limit it with `accept`, `maxSize` (bytes) and `maxFiles`. */
@@ -31,12 +29,10 @@ export function FormFileUpload<T extends FieldValues>({
   control,
   name,
   multiple = false,
-  columns,
   ...props
 }: FormFileUploadProps<T>) {
-  const { columns: styleColumns, css, ...style } = fieldStyles.file;
+  const { css, ...style } = fieldStyles.file;
   return (
-    <AppGridItem span={columns ?? styleColumns}>
       <FieldBox css={css}>
         <Controller
           control={control}
@@ -58,6 +54,5 @@ export function FormFileUpload<T extends FieldValues>({
           )}
         />
       </FieldBox>
-    </AppGridItem>
   );
 }

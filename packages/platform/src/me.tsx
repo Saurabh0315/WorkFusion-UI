@@ -1,6 +1,6 @@
 import { useAppSelector } from "./store/hooks";
 
-/** GET /api/infra/me (Access Management, in the Infra module) */
+/** The signed-in user with their roles and permissions. */
 export interface Me {
   userId: string;
   displayName: string;

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppBarSeriesChart, AppPageContainer, AppPageHeader, AppPanel, AppSearchInput, AppStack, FormatDataType, type AppTableColumn } from "@techraq/ui-react";
-import { api, RequirePermission, DataTable, usePagedQuery } from "@techraq-platform/platform";
+import { getUtilization, RequirePermission, DataTable, usePagedQuery } from "@techraq-platform/platform";
 
 interface AllocationItem {
   id: string;
@@ -35,7 +35,7 @@ const columns: AppTableColumn<AllocationItem>[] = [
 
 /** Resource Management: who is allocated where, and how full each person is today. */
 export function ResourcesPage() {
-  const utilization = useQuery({ queryKey: ["pm-utilization"], queryFn: ({ signal }) => api.get<UtilizationItem[]>("/pm/resources/utilization", signal) });
+  const utilization = useQuery({ queryKey: ["pm-utilization"], queryFn: ({ signal }) => getUtilization<UtilizationItem[]>(signal) });
   const paged = usePagedQuery<AllocationItem>("pm-allocations", "/pm/resources/allocations", { sort: { id: "employee", desc: false } });
   const { state, update } = paged;
 

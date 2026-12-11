@@ -1,8 +1,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
-import { AppAlert, AppButton, AppEmptyState, AppGrid, AppPageContainer, AppPageHeader, AppPanel, AppStack, useUiTime } from "@techraq/ui-react";
-import { api, ApiError, appToast, fieldColumns, FormCheckbox, FormDateField, FormNumberField, FormSelect, FormTextField, RequirePermission } from "@techraq-platform/platform";
-import { useState } from "react";
+import { AppAlert, AppButton, AppEmptyState, AppGrid, AppGridItem, AppPageContainer, AppPageHeader, AppPanel, AppStack, useUiTime } from "@techraq/ui-react";
+import { ApiError, appToast, createAsset, fieldColumns, getAllAssets, FormCheckbox, FormDateField, FormNumberField, FormSelect, FormTextField, RequirePermission } from "@techraq-platform/platform";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { categories, categoryLabel } from "../../model";
 import { newAssetSchema, type NewAsset } from "./schema";
@@ -16,6 +16,17 @@ export function AddAssetPage() {
   const { today } = useUiTime();
   const [savedTag, setSavedTag] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  async function  getAllAssetsList() {
+        const res = await getAllAssets<any>();
+        console.log("res", res);
+        return res;
+  }
+
+  // All assets, loaded when the page opens (the "infra-assets" prefix means adding an asset below refreshes it).
+  useEffect(() => {
+    const res:any =  getAllAssetsList();
+    console.log("res", res);
+  }, []);
 
   const defaultValues: NewAsset = { tag: "", name: "", category: "Laptop", serialNumber: "", purchasedOn: today(), cost: null, underWarranty: false };
 
@@ -30,7 +41,7 @@ export function AddAssetPage() {
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
     try {
-      await api.post<{ id: string }>("/infra/assets", { ...values, serialNumber: values.serialNumber || null });
+      await createAsset<{ id: string }>({ ...values, serialNumber: values.serialNumber || null });
     } catch (error) {
       if (error instanceof ApiError && error.status === 400 && error.errors) {
         // The server's messages go under their fields (keys come back in any case, for example "Tag").
@@ -87,13 +98,13 @@ export function AddAssetPage() {
               ) : null}
               <form id={FORM_ID} onSubmit={onSubmit} noValidate>
                 <AppGrid columns={12} >
-                  <FormTextField control={control} name="tag" inputType="text" label="Tag" helperText="For example LAP-0042" required />
-                  <FormSelect control={control} name="category" label="Category" options={categories.map((c) => ({ value: c, label: categoryLabel[c] }))} required />
-                  <FormTextField control={control} name="name" inputType="text" label="Name" columns={fieldColumns.full} required />
-                  <FormTextField control={control} name="serialNumber" inputType="text" label="Serial number" columns={fieldColumns.full} />
-                  <FormDateField control={control} name="purchasedOn" label="Purchased on" max={today()} required />
-                  <FormNumberField control={control} name="cost" label="Cost (INR)" min={0} step={1} required />
-                  <FormCheckbox control={control} name="underWarranty" label="Under warranty" description="Tick if the manufacturer's warranty still applies." />
+                  <AppGridItem span={fieldColumns.half}><FormTextField control={control} name="tag" inputType="text" label="Tag" helperText="For example LAP-0042" required /></AppGridItem>
+                  <AppGridItem span={fieldColumns.half}><FormSelect control={control} name="category" label="Category" options={categories.map((c) => ({ value: c, label: categoryLabel[c] }))} required /></AppGridItem>
+                  <AppGridItem span={fieldColumns.full}><FormTextField control={control} name="name" inputType="text" label="Name" required /></AppGridItem>
+                  <AppGridItem span={fieldColumns.full}><FormTextField control={control} name="serialNumber" inputType="text" label="Serial number" /></AppGridItem>
+                  <AppGridItem span={fieldColumns.half}><FormDateField control={control} name="purchasedOn" label="Purchased on" max={today()} required /></AppGridItem>
+                  <AppGridItem span={fieldColumns.half}><FormNumberField control={control} name="cost" label="Cost (INR)" min={0} step={1} required /></AppGridItem>
+                  <AppGridItem span={fieldColumns.full}><FormCheckbox control={control} name="underWarranty" label="Under warranty" description="Tick if the manufacturer's warranty still applies." /></AppGridItem>
                 </AppGrid>
               </form>
               <AppStack direction="row" gap="md" justify="end">

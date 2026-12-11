@@ -1,6 +1,5 @@
 import type { ComponentType } from "react";
 import type { RouteObject } from "react-router";
-import type { MockRoute } from "./mock";
 
 /** An entry in the sidebar for one module. */
 export interface ModuleNavItem {
@@ -31,6 +30,4 @@ export interface ModuleManifest {
   nav: readonly ModuleNavItem[];
   /** Routes under basePath. Use `lazy` so each page is its own chunk. */
   routes: RouteObject[];
-  /** Static API responses used instead of the backend while VITE_USE_MOCK is not "false". */
-  mocks?: readonly MockRoute[];
 }
