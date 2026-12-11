@@ -70,7 +70,7 @@ export function buildTheme(prefs?: ThemePrefs) {
     // The default link colour is a darker teal; a chosen brand colour derives its own.
     ...(prefs?.primary ? {} : { accent: "#086A8D" }),
     neutral: "#64748B",
-    fontSans: '"Plus Jakarta Sans", system-ui, sans-serif',
+    fontSans: '"DM Sans", "Segoe UI", system-ui, sans-serif',
     radius: prefs?.radius ?? DEFAULT_RADIUS,
     overrides: {
       // Roomy form controls with generous side padding.

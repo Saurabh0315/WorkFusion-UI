@@ -78,8 +78,3 @@ export interface InterviewListItem {
   scheduledAt: string; // UTC ISO instant
   status: InterviewStatus;
 }
-
-export interface CandidateRow extends CandidateListItem {
-  role: string;
-  appliedOn: string; // yyyy-MM-dd
-}

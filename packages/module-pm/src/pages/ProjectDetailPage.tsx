@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppBadge, AppErrorState, AppGrid, AppKeyValue, AppLoadingState, AppPageContainer, AppPageHeader, AppPanel, AppProgressBar, AppTable, FormatDataType, useUiTime } from "@techraq/ui-react";
-import { api, RequirePermission } from "@techraq-platform/platform";
+import { getProject, RequirePermission } from "@techraq-platform/platform";
 import { useParams } from "react-router";
 import { inr, statusMeta, type ProjectDetail } from "../model";
 
 export function ProjectDetailPage() {
   const { id = "" } = useParams();
   const time = useUiTime();
-  const project = useQuery({ queryKey: ["pm-project", id], queryFn: ({ signal }) => api.get<ProjectDetail>(`/pm/projects/${id}`, signal) });
+  const project = useQuery({ queryKey: ["pm-project", id], queryFn: ({ signal }) => getProject<ProjectDetail>(id, signal) });
 
   return (
     <RequirePermission permission="pm.projects.read">

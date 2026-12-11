@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { AppButton, AppDonutChart, AppGrid, AppGridItem, AppPageContainer, AppPageHeader, AppPanel, AppStack, AppStatTile, AppTable, statTarget } from "@techraq/ui-react";
-import { api, RequirePermission, useMe } from "@techraq-platform/platform";
+import { getDashboard, RequirePermission, useMe } from "@techraq-platform/platform";
 import { projectColumns } from "../columns";
 import { inr, statusMeta, type DashboardSummary } from "../model";
 
 export function DashboardPage() {
   const me = useMe();
-  const summary = useQuery({ queryKey: ["pm-dashboard"], queryFn: ({ signal }) => api.get<DashboardSummary>("/pm/dashboard", signal) });
+  const summary = useQuery({ queryKey: ["pm-dashboard"], queryFn: ({ signal }) => getDashboard<DashboardSummary>(signal) });
   const data = summary.data;
   const loading = summary.isPending;
   const usedPercent = data && data.budget > 0 ? Math.round((data.spent / data.budget) * 100) : 0;

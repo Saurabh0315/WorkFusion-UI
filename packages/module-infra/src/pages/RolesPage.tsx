@@ -202,6 +202,7 @@ export function RolesPage() {
     else if (next.scope === "None") next.scope = "Own";
     update(resource, next);
   }
+
   return (
     <RequirePermission permission="infra.roles.read">
       <AppPageContainer width="wide">

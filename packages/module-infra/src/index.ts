@@ -1,4 +1,3 @@
-import { infraMocks } from "./mocks";
 import type { ModuleManifest } from "@techraq-platform/platform";
 import { History, Laptop, Server, UserCog } from "lucide-react";
 
@@ -15,7 +14,6 @@ export const infraModule: ModuleManifest = {
     { id: "infra-repairs", label: "Repair history", path: "repairs", icon: History, requires: "infra.repairs.read" },
     { id: "infra-users", label: "Users", path: "users", icon: UserCog, requires: "infra.users.read" },
   ],
-  mocks: infraMocks,
   routes: [
     { index: true, lazy: async () => ({ Component: (await import("./pages/asset/Assetlist")).AssetsPage }) },
     { path: "assets", lazy: async () => ({ Component: (await import("./pages/asset/Assetlist")).AssetsPage }) },

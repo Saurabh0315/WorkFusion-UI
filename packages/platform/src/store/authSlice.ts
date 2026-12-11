@@ -2,8 +2,8 @@ import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { Me } from "../me";
 
 /**
- * Who is signed in, for the whole application. The shell loads GET /api/infra/me once and puts the
- * result here; modules read it through `useMe()` / `useHasPermission()` (me.tsx).
+ * Who is signed in, for the whole application. The shell puts the user
+ * here after start-up; modules read it through `useMe()` / `useHasPermission()` (me.tsx).
  */
 export interface AuthState {
   /** The signed-in user with their roles and permissions; null until the shell has loaded it. */

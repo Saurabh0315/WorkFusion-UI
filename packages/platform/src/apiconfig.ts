@@ -1,16 +1,10 @@
-import axios, { AxiosError, type AxiosAdapter, type AxiosRequestConfig, type InternalAxiosRequestConfig } from "axios";
-import { mockEnabled, mockFetch } from "./mock";
+import axios, { AxiosError, type AxiosRequestConfig } from "axios";
 
 /**
  * The one HTTP client of the application: an axios instance with the base URL, the bearer token and
- * error handling in one place, and four methods (GET, POST, PUT, DELETE) that every module uses
- * through `api`. Modules never import axios or call fetch themselves.
- *
- *   import { api } from "@techraq-platform/platform";
- *   api.get<Project[]>("/pm/projects", signal);
- *   api.post<Project>("/pm/projects", body);
- *   api.put<Project>(`/pm/projects/${id}`, body);
- *   api.delete<void>(`/pm/projects/${id}`);
+ * error handling in one place, and four methods (apiGet, apiPost, apiPut, apiDelete). Pages do not call
+ * them directly: each endpoint is a named method in apimodules/<module>.ts (for example getAllAssets)
+ * and pages call that. Nothing else imports axios or calls fetch.
  */
 
 // ---------------------------------------------------------------------------------------------
@@ -67,20 +61,12 @@ export function setTokenProvider(provider: TokenProvider) {
  * the API (see apps/shell/vite.config.ts); in production set VITE_API_BASE_URL at build time,
  * for example https://api.platform.techraq.com.
  */
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? "").replace(/\/$/, "");
-
-/** Answers from the modules' static data (see mock.ts) instead of the network while mocking is on. */
-const mockAdapter: AxiosAdapter = async (config) => {
-  const body = typeof config.data === "string" && config.data ? (JSON.parse(config.data) as unknown) : config.data;
-  const data = await mockFetch<unknown>((config.method ?? "get").toUpperCase(), config.url ?? "", body, config.signal as AbortSignal | undefined);
-  return { data, status: data === undefined ? 204 : 200, statusText: "OK", headers: {}, config: config as InternalAxiosRequestConfig };
-};
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? "https://localhost:5001/api/").replace(/\/$/, "");
 
 const client = axios.create({
-  baseURL: `${apiBaseUrl}/api`,
+  baseURL: apiBaseUrl || "/api",
   headers: { Accept: "application/json", "Content-Type": "application/json" },
   timeout: 30_000,
-  ...(mockEnabled ? { adapter: mockAdapter } : {}),
 });
 
 // Request: attach the bearer token.
@@ -133,9 +119,26 @@ export async function apiDelete<T = void>(url: string, options?: RequestOptions)
   return (await client.delete<T>(url, options)).data;
 }
 
-export const api = {
-  get: apiGet,
-  post: apiPost,
-  put: apiPut,
-  delete: apiDelete,
-};
+// ---------------------------------------------------------------------------------------------
+// Helpers for list endpoints
+// ---------------------------------------------------------------------------------------------
+
+export type QueryValue = string | number | boolean | null | undefined;
+
+/** Builds "?a=1&b=2" from the values that are set (empty, null and undefined are left out). */
+export function toQueryString(params: Record<string, QueryValue>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") search.set(key, String(value));
+  }
+  const text = search.toString();
+  return text ? `?${text}` : "";
+}
+
+/** The paging shape every module's list endpoint returns (matches PagedResult in .NET). */
+export interface PagedResult<T> {
+  items: T[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+}

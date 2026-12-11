@@ -1,5 +1,4 @@
 import {
-  AppGridItem,
   AppNumberInput,
   type AppNumberInputProps,
 } from "@techraq/ui-react";
@@ -10,7 +9,7 @@ import {
   type Path,
 } from "react-hook-form";
 import { FieldBox } from "./FieldBox";
-import { fieldStyles, type FieldColumns } from "../uistyles";
+import { fieldStyles } from "../uistyles";
 
 type Bound =
   "id" | "name" | "value" | "onValueChange" | "onBlur" | "error" | "ref";
@@ -21,19 +20,16 @@ export type FormNumberFieldProps<T extends FieldValues> = Omit<
 > & {
   control: Control<T>;
   name: Path<T>;
-  columns?: FieldColumns;
 };
 
 /** A number bound to a react-hook-form field; the form holds a number (or null), never text. */
 export function FormNumberField<T extends FieldValues>({
   control,
   name,
-  columns,
   ...props
 }: FormNumberFieldProps<T>) {
-  const { columns: styleColumns, css, ...style } = fieldStyles.number;
+  const { css, ...style } = fieldStyles.number;
   return (
-    <AppGridItem span={columns ?? styleColumns}>
       <FieldBox css={css}>
         <Controller
           control={control}
@@ -55,6 +51,5 @@ export function FormNumberField<T extends FieldValues>({
           )}
         />
       </FieldBox>
-    </AppGridItem>
   );
 }
