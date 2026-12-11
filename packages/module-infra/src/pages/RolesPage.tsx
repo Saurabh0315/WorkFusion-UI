@@ -1,17 +1,50 @@
 import { useEffect, useRef, useState } from "react";
 import { AppPageContainer, AppPageHeader } from "@techraq/ui-react";
-import { RequirePermission, useMe } from "@techraq-platform/platform";
+import {
+  RequirePermission,
+  useHasPermission,
+} from "@techraq-platform/platform";
 import "./RolesPage.css";
 
-const initialRoles = [ "Admin", "HR", "CEO","Manager", "Employee", "Finance"];
+const initialRoles = [
+  "Employee (base role)",
+  "CEO / Director",
+  "Product Owner / Product Manager",
+  "Project Manager",
+  "CTO / VP Engineering",
+  "DevOps / SRE",
+  "Finance Manager",
+  "Tech Lead / Architect",
+  "QA Lead / Test Manager",
+  "Accounts Executive",
+  "HR Manager",
+  "Developer",
+  "UI/UX Designer",
+  "HR Executive / Recruiter",
+  "Intern / Trainee",
+  "Senior Manager / Delivery Head",
+  "Scrum Master",
+  "Automation Engineer",
+  "Contractor / Vendor",
+  "Client / Stakeholder",
+  "IT Support / Helpdesk",
+  "Security / Compliance Officer",
+  "IT Administrator (Super Admin)",
+  "Business Analyst",
+  "QA Engineer / Tester",
+  "Senior Developer",
+];
 type Role = string;
 const initialResources = [
-  "Employee",
-  "Department",
-  "Recruitment",
-  "Payroll",
+  "All Projects",
+  "Resources",
+  "Candidates",
+  "Job Postings",
+  "Interviews",
+  "Employees",
   "Assets",
-  "Reports",
+  "Repair History",
+  "Users",
 ] as const;
 type Resource = string;
 const actions = ["View", "Add", "Edit", "Delete", "Export"] as const;
@@ -37,20 +70,11 @@ function initial(): Matrix {
       ),
     ]),
   ) as Matrix;
-  matrix.HR.Employee = {
-    ...empty(),
-    View: true,
-    Edit: true,
-    scope: "Organization",
-  };
-  matrix.CEO.Employee = { ...empty(), View: true, scope: "Organization" };
+  // matrix.CEO.Employee = { ...empty(), View: true, scope: "Organization" };
   return matrix;
 }
 export function RolesPage() {
-  const me = useMe();
-  const isAdmin = me.roles.some((r) =>
-    ["admin", "administrator", "adm"].includes(r.trim().toLowerCase()),
-  );
+  const canManageRoles = useHasPermission("infra.roles.manage");
   const [resources, setResources] = useState<string[]>([...initialResources]);
   const [savedResources, setSavedResources] = useState<string[]>([
     ...initialResources,
@@ -58,55 +82,32 @@ export function RolesPage() {
   const [moduleName, setModuleName] = useState("");
   const [creatingModule, setCreatingModule] = useState(false);
   const [moduleError, setModuleError] = useState("");
-  const [role, setRole] = useState<Role>("HR");
+  const [role, setRole] = useState<Role>(initialRoles[0]);
   const [saved, setSaved] = useState<Matrix>(initial);
   const [draft, setDraft] = useState<Matrix>(initial);
   const [search, setSearch] = useState("");
   const [message, setMessage] = useState("");
   const roles = Object.keys(draft);
-  const [descriptions, setDescriptions] = useState<Record<string, string>>({});
-  const [savedDescriptions, setSavedDescriptions] = useState<
-    Record<string, string>
-  >({});
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (creating && isAdmin && dialog && !dialog.open) dialog.showModal();
-    else if ((!creating || !isAdmin) && dialog?.open) dialog.close();
-  }, [creating, isAdmin]);
-  const protectedRole = (r: string) =>
-    ["admin", "administrator", "adm"].includes(r.toLowerCase());
+    if (creating && canManageRoles && dialog && !dialog.open)
+      dialog.showModal();
+    else if ((!creating || !canManageRoles) && dialog?.open) dialog.close();
+  }, [creating, canManageRoles]);
   function editRole(r: string) {
-    if (!isAdmin) return;
+    if (!canManageRoles) return;
     setEditing(r);
     setName(r);
-    setDescription(descriptions[r] || "");
     setCreating(true);
-    setDeleting(null);
     setError("");
   }
-  function deleteRole(r: string) {
-    if (!isAdmin || protectedRole(r)) return;
-    setDraft((prev) =>
-      Object.fromEntries(Object.entries(prev).filter(([key]) => key !== r)),
-    );
-    setDescriptions((prev) =>
-      Object.fromEntries(Object.entries(prev).filter(([key]) => key !== r)),
-    );
-    if (role === r) setRole(roles.find((key) => key !== r) || "Admin");
-    setDeleting(null);
-    setCreating(false);
-    setEditing(null);
-    setMessage("");
-  }
   function createRole() {
-    if (!isAdmin) return;
+    if (!canManageRoles) return;
     const clean = name.trim();
     if (
       !clean ||
@@ -119,21 +120,12 @@ export function RolesPage() {
       return;
     }
     if (editing) {
-      if (protectedRole(editing) && clean !== editing) {
-        setError("The built-in Admin name cannot be changed.");
-        return;
-      }
       setDraft((prev) =>
         Object.fromEntries(
           Object.entries(prev).map(([key, grants]) => [
             key === editing ? clean : key,
             grants,
           ]),
-        ),
-      );
-      setDescriptions((prev) =>
-        Object.fromEntries(
-          Object.entries(prev).filter(([key]) => key !== editing),
         ),
       );
     } else {
@@ -145,16 +137,14 @@ export function RolesPage() {
       }));
     }
     setEditing(null);
-    setDescriptions((prev) => ({ ...prev, [clean]: description.trim() }));
     setRole(clean);
     setName("");
-    setDescription("");
     setCreating(false);
     setError("");
     setMessage("");
   }
   function createModule() {
-    if (!isAdmin) return;
+    if (!canManageRoles) return;
     const clean = moduleName.trim();
     if (
       !clean ||
@@ -179,9 +169,6 @@ export function RolesPage() {
     setMessage("");
   }
   const changes =
-    (JSON.stringify(descriptions) !== JSON.stringify(savedDescriptions)
-      ? 1
-      : 0) +
     Object.keys(saved).filter((r) => !roles.includes(r)).length +
     roles.reduce(
       (n, r) =>
@@ -192,7 +179,7 @@ export function RolesPage() {
       0,
     );
   function update(resource: Resource, grant: Grant) {
-    if (!isAdmin) return;
+    if (!canManageRoles) return;
     setDraft((prev) => ({
       ...prev,
       [role]: { ...prev[role], [resource]: grant },
@@ -200,7 +187,7 @@ export function RolesPage() {
     setMessage("");
   }
   function toggle(resource: Resource, action: Action) {
-    if (!isAdmin) return;
+    if (!canManageRoles) return;
     const next = {
       ...draft[role][resource],
       [action]: !draft[role][resource][action],
@@ -218,13 +205,10 @@ export function RolesPage() {
   return (
     <RequirePermission permission="infra.roles.read">
       <AppPageContainer width="wide">
-        <AppPageHeader
-          title="Roles & Permissions"
-          subtitle="Manage role-based actions and data access across modules."
-        />
+        <AppPageHeader title="Roles & Permissions" />
         <div className="wf-rbac">
           <div className="wf-rbac-note">
-            {isAdmin ? "Administrator access" : "Read-only access"}
+            {canManageRoles ? "Role management access" : "Read-only access"}
           </div>
           <div className="wf-rbac-stats">
             <div>
@@ -247,7 +231,6 @@ export function RolesPage() {
             onCancel={() => {
               setCreating(false);
               setEditing(null);
-              setDeleting(null);
             }}
           >
             <div className="wf-dialog-heading">
@@ -260,13 +243,12 @@ export function RolesPage() {
                 onClick={() => {
                   setCreating(false);
                   setEditing(null);
-                  setDeleting(null);
                 }}
               >
                 ×
               </button>
             </div>
-            {isAdmin && creating && (
+            {canManageRoles && creating && (
               <form
                 className="wf-rbac-form"
                 onSubmit={(e) => {
@@ -277,27 +259,12 @@ export function RolesPage() {
                 <label>
                   Role name
                   <input
-                    readOnly={!!editing && protectedRole(editing)}
                     required
                     maxLength={60}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                   />
                 </label>
-                <label>
-                  Description
-                  <input
-                    maxLength={250}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                  />
-                </label>
-                {editing && protectedRole(editing) && (
-                  <p>
-                    The built-in administrator name is protected. You can edit
-                    its description.
-                  </p>
-                )}
                 {error && <span role="alert">{error}</span>}
                 <div className="wf-dialog-actions">
                   <button
@@ -305,7 +272,6 @@ export function RolesPage() {
                     onClick={() => {
                       setCreating(false);
                       setEditing(null);
-                      setDeleting(null);
                     }}
                   >
                     Cancel
@@ -314,39 +280,14 @@ export function RolesPage() {
                     {editing ? "Save role" : "Create role"}
                   </button>
                 </div>
-                {editing && !protectedRole(editing) && (
-                  <button
-                    type="button"
-                    className="wf-role-delete"
-                    onClick={() => setDeleting(editing)}
-                  >
-                    Delete role
-                  </button>
-                )}
               </form>
-            )}
-            {isAdmin && deleting && (
-              <div className="wf-role-confirm" role="alert">
-                <strong>Delete {deleting}?</strong>
-                <p>This removes its permission configuration.</p>
-                <button type="button" onClick={() => setDeleting(null)}>
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="wf-role-delete"
-                  onClick={() => deleteRole(deleting)}
-                >
-                  Confirm delete
-                </button>
-              </div>
             )}
           </dialog>
           <div className="wf-rbac-layout">
             <aside className="wf-rbac-panel">
               <div className="wf-rbac-rolehead">
                 <h3>Roles</h3>
-                {isAdmin && (
+                {canManageRoles && (
                   <button
                     type="button"
                     className="primary"
@@ -354,7 +295,6 @@ export function RolesPage() {
                       setCreating((v) => !v);
                       setEditing(null);
                       setName("");
-                      setDescription("");
                       setError("");
                     }}
                   >
@@ -374,15 +314,12 @@ export function RolesPage() {
                       setMessage("");
                     }}
                   >
-                    <div>
-                      {r}
-                      {descriptions[r] && <small>{descriptions[r]}</small>}
-                    </div>
-                    <span>
+                    <div>{r}</div>
+                    {/* <span>
                       {resources.filter((d) => draft[r][d].View).length} modules
-                    </span>
+                    </span> */}
                   </button>
-                  {isAdmin && (
+                  {canManageRoles && (
                     <button
                       type="button"
                       className="wf-role-pencil"
@@ -418,6 +355,44 @@ export function RolesPage() {
                   accessible modules
                 </span>
               </div>
+              {/* {canManageRoles && (
+                <div className="wf-rbac-rolehead">
+                  <h3>Data / Modules</h3>
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => {
+                      setCreatingModule((v) => !v);
+                      setModuleError("");
+                    }}
+                  >
+                    {creatingModule ? "Cancel" : "+ Create Module"}
+                  </button>
+                </div>
+              )}
+              {canManageRoles && creatingModule && (
+                <form
+                  className="wf-rbac-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    createModule();
+                    }}
+                >
+                  <label>
+                    Module name
+                    <input
+                      required
+                      maxLength={60}
+                      value={moduleName}
+                      onChange={(e) => setModuleName(e.target.value)}
+                    />
+                  </label>
+                  {moduleError && <span role="alert">{moduleError}</span>}
+                  <button className="primary" type="submit">
+                    Create module
+                  </button>
+                </form>
+              )} */}
               <div className="wf-rbac-toolbar">
                 <input
                   aria-label="Search data modules"
@@ -467,7 +442,7 @@ export function RolesPage() {
                                   aria-label={`${role} ${d} ${a}`}
                                   checked={g[a]}
                                   disabled={
-                                    !isAdmin ||
+                                    !canManageRoles ||
                                     (a === "View" &&
                                       actions.some(
                                         (other) => other !== "View" && g[other],
@@ -481,7 +456,7 @@ export function RolesPage() {
                               <select
                                 aria-label={`${d} data scope`}
                                 value={g.scope}
-                                disabled={!isAdmin}
+                                disabled={!canManageRoles}
                                 onChange={(e) => {
                                   const scope = e.target.value as Scope;
                                   update(
@@ -507,17 +482,15 @@ export function RolesPage() {
                 <span role="status">{message}</span>
                 <button
                   type="button"
-                  disabled={!isAdmin || !changes}
+                  disabled={!canManageRoles || !changes}
                   onClick={() => {
-                    if (!isAdmin) return;
+                    if (!canManageRoles) return;
                     setResources(savedResources);
                     setDraft(saved);
-                    setDescriptions(savedDescriptions);
                     if (!Object.prototype.hasOwnProperty.call(saved, role))
                       setRole(Object.keys(saved)[0]);
                     setCreating(false);
                     setEditing(null);
-                    setDeleting(null);
                     setMessage("Changes reverted.");
                   }}
                 >
@@ -526,12 +499,11 @@ export function RolesPage() {
                 <button
                   type="button"
                   className="primary"
-                  disabled={!isAdmin || !changes}
+                  disabled={!canManageRoles || !changes}
                   onClick={() => {
-                    if (!isAdmin) return;
+                    if (!canManageRoles) return;
                     setSavedResources(resources);
                     setSaved(draft);
-                    setSavedDescriptions(descriptions);
                     setMessage("Preview changes saved for this session only.");
                   }}
                 >
@@ -544,5 +516,4 @@ export function RolesPage() {
       </AppPageContainer>
     </RequirePermission>
   );
-
 }

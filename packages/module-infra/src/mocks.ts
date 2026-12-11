@@ -2,15 +2,15 @@ import { ApiError, paginate, type Me, type MockRoute } from "@techraq-platform/p
 
 const me: Me = {
   userId: "u1",
-  displayName: "Demo Admin",
-  email: "demo.admin@example.com",
+  displayName: "Demo User",
+  email: "demo.user@example.com",
   employeeId: "e1",
-  roles: ["Administrator"],
+  roles: [],
   modules: ["pm", "hyrio", "infra", "config"],
   permissions: [
     "pm.access", "pm.projects.read", "pm.resources.read",
     "hyrio.access", "hyrio.employees.read", "hyrio.requisitions.read", "hyrio.candidates.read", "hyrio.hire", "hyrio.jobpostings.read", "hyrio.interviews.read",
-    "infra.access", "infra.users.read", "infra.roles.read", "infra.assets.read", "infra.assets.write", "infra.repairs.read", "config.access", "config.settings.read",
+    "infra.access", "infra.users.read", "infra.roles.read", "infra.roles.manage", "infra.assets.read", "infra.assets.write", "infra.repairs.read", "config.access", "config.settings.read",
   ],
 };
 
@@ -22,17 +22,16 @@ const repairs = [
 ];
 
 const users = [
-  { id: "u1", displayName: "Demo Admin", email: "demo.admin@example.com", isActive: true, signedIn: true, roles: ["Administrator"] },
+  { id: "u1", displayName: "Demo User", email: "demo.user@example.com", isActive: true, signedIn: true, roles: [] },
   { id: "u2", displayName: "Asha Rao", email: "asha.rao@example.com", isActive: true, signedIn: true, roles: ["Project Manager"] },
   { id: "u3", displayName: "Vikram Shah", email: "vikram.shah@example.com", isActive: true, signedIn: false, roles: ["Engineer", "Reviewer"] },
   { id: "u4", displayName: "Meera Nair", email: "meera.nair@example.com", isActive: false, signedIn: false, roles: ["Viewer"] },
 ];
 
 const roles = [
-  { id: "ro1", name: "Administrator", description: "Full access to every module", isSystem: true, permissionCount: 13, userCount: 1 },
-  { id: "ro2", name: "Project Manager", description: "Manage projects and resources", isSystem: true, permissionCount: 4, userCount: 1 },
-  { id: "ro3", name: "Engineer", description: "Read projects", isSystem: false, permissionCount: 2, userCount: 1 },
-  { id: "ro4", name: "Viewer", description: null, isSystem: false, permissionCount: 1, userCount: 1 },
+  { id: "ro1", name: "Project Manager", isSystem: true, permissionCount: 4, userCount: 1 },
+  { id: "ro2", name: "Engineer", isSystem: false, permissionCount: 2, userCount: 1 },
+  { id: "ro3", name: "Viewer", isSystem: false, permissionCount: 1, userCount: 1 },
 ];
 
 type Status = "InStock" | "Assigned" | "InRepair" | "Retired";
