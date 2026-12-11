@@ -26,6 +26,9 @@ export interface CandidateListRow {
   profileStatus: ProfileStatus;
 }
 
+/** A row as POST /hyrio/Candidates/GetAllCandidates returns it (the same as a list row, but with `candidateId`). */
+export type CandidateApiRow = Omit<CandidateListRow, "id" | "skillset" | "status"> & { candidateId: number; skillset: string | null; status: string | null };
+
 /** What the profile screen saves (POST /api/hyrio/candidates, PUT /api/hyrio/candidates/:id). */
 export type CandidateSave = Omit<ProfileForm, "candidateResume"> & { candidateResumeName: string; submitStatus: ProfileStatus };
 
