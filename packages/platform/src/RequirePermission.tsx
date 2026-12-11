@@ -11,7 +11,7 @@ export function RequirePermission({ permission, children }: { permission: string
     <AppEmptyState
       icon={<ShieldOff aria-hidden="true" />}
       title="You don't have access to this page"
-      description={`Ask an administrator for the "${permission}" permission in Access Management.`}
+      description={`Ask an access manager for the "${permission}" permission in Access Management.`}
       headingLevel={2}
     />
   );
