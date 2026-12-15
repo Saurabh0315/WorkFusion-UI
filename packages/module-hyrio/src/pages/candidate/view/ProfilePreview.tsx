@@ -1,5 +1,6 @@
 import { AppDialog, AppButton, AppKeyValue, AppPanel, AppStack, FormatDataType, useUiTime } from "@techraq/ui-react";
-import { degrees, educationLevels, genders, hiringSources, labelOf, locations, proficiencyLevels, skills } from "../options";
+import { COMMON, labelOf } from "../options";
+import { useCommonOptions } from "../useCommonOptions";
 import type { ProfileForm } from "../schema";
 import { formatExperience } from "../utils";
 
@@ -12,6 +13,12 @@ interface ProfilePreviewProps {
 /** A read-only summary of everything entered so far, so the profile can be checked before it is submitted. */
 export function ProfilePreview({ open, onOpenChange, values: v }: ProfilePreviewProps) {
   const time = useUiTime();
+  const genders = useCommonOptions(COMMON.gender).options;
+  const locations = useCommonOptions(COMMON.location).options;
+  const hiringSources = useCommonOptions(COMMON.hiringSource).options;
+  const degrees = useCommonOptions(COMMON.qualification).options;
+  const skills = useCommonOptions(COMMON.skill).options;
+  const proficiencyLevels = useCommonOptions(COMMON.proficiency).options;
   const date = (d: string | null) => (d ? time.formatData(FormatDataType.Date, d) : "");
   const e = v.experience;
   const skillText = (group: ProfileForm["primarySkills"]) => group.filter((s) => s.skillId).map((s) => `${labelOf(skills, s.skillId)} (${labelOf(proficiencyLevels, s.proficiencyLevelId) || "no level"}, ${s.relevantExperience ?? 0} yrs)`).join(", ");
@@ -47,7 +54,7 @@ export function ProfilePreview({ open, onOpenChange, values: v }: ProfilePreview
           <AppKeyValue
             items={v.educations.map((ed, i) => ({
               label: `Education ${i + 1}`,
-              value: [labelOf(degrees, ed.degreeId), labelOf(educationLevels, ed.educationLevel), ed.nameOfInstitute, ed.yearOfPassing, ed.grade && `${ed.grade}%`].filter(Boolean).join(", "),
+              value: [labelOf(degrees, ed.degreeId), ed.educationLevel, ed.nameOfInstitute, ed.yearOfPassing, ed.grade && `${ed.grade}%`].filter(Boolean).join(", "),
             }))}
           />
         </AppPanel>

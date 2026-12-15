@@ -1,12 +1,16 @@
 import { AppGrid, AppGridItem, AppPanel, AppStack, useUiTime } from "@techraq/ui-react";
 import { fieldColumns, FormDateField, FormFileUpload, FormSelect, FormTextField } from "@techraq-platform/platform";
 import type { Control } from "react-hook-form";
-import { genders, hiringSources, locations } from "../options";
+import { COMMON } from "../options";
+import { useCommonOptions } from "../useCommonOptions";
 import type { ProfileForm } from "../schema";
 
 /** Step 1: personal information, then location and the CV side by side. */
 export function ProfessionalDetailsStep({ control }: { control: Control<ProfileForm> }) {
   const { today } = useUiTime();
+  const genders = useCommonOptions(COMMON.gender).options;
+  const locations = useCommonOptions(COMMON.location).options;
+  const hiringSources = useCommonOptions(COMMON.hiringSource).options;
   return (
     <AppStack gap="md">
       <AppPanel title="Personal information" subtitle="Candidate's contact details" headingLevel={2}>
