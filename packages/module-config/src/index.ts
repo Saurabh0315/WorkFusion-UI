@@ -14,8 +14,8 @@ export const configModule: ModuleManifest = {
   routes: [
     { index: true, lazy: async () => ({ Component: (await import("./pages/SettingsPage")).SettingsPage }) },
     { path: "settings", lazy: async () => ({ Component: (await import("./pages/SettingsPage")).SettingsPage }) },
+    { path: "masters", lazy: async () => ({ Component: (await import("./pages/ConfigTypesPage")).ConfigTypesPage }) },
     ...[
-      { path: "masters", title: "Masters" },
       { path: "audit-logs", title: "Audit Logs" },
       { path: "email-templates", title: "Email Templates" },
       { path: "categories", title: "Category Management" },
