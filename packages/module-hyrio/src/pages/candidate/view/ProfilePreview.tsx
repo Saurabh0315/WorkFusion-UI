@@ -10,8 +10,8 @@ interface ProfilePreviewProps {
   values: ProfileForm;
 }
 
-/** A read-only summary of everything entered so far, so the profile can be checked before it is submitted. */
-export function ProfilePreview({ open, onOpenChange, values: v }: ProfilePreviewProps) {
+/** A read-only summary of a profile: the preview dialog and the candidate view page both show it. */
+export function ProfileSummary({ values: v }: { values: ProfileForm }) {
   const time = useUiTime();
   const genders = useCommonOptions(COMMON.gender).options;
   const locations = useCommonOptions(COMMON.location).options;
@@ -24,14 +24,6 @@ export function ProfilePreview({ open, onOpenChange, values: v }: ProfilePreview
   const skillText = (group: ProfileForm["primarySkills"]) => group.filter((s) => s.skillId).map((s) => `${labelOf(skills, s.skillId)} (${labelOf(proficiencyLevels, s.proficiencyLevelId) || "no level"}, ${s.relevantExperience ?? 0} yrs)`).join(", ");
 
   return (
-    <AppDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title="Profile preview"
-      description={v.candidateName || "Candidate"}
-      size="lg"
-      footer={<AppButton onClick={() => onOpenChange(false)}>Close</AppButton>}
-    >
       <AppStack gap="lg">
         <AppPanel title="Professional details" headingLevel={3}>
           <AppKeyValue
@@ -84,6 +76,14 @@ export function ProfilePreview({ open, onOpenChange, values: v }: ProfilePreview
           />
         </AppPanel>
       </AppStack>
+  );
+}
+
+/** A read-only summary of everything entered so far, so the profile can be checked before it is submitted. */
+export function ProfilePreview({ open, onOpenChange, values }: ProfilePreviewProps) {
+  return (
+    <AppDialog open={open} onOpenChange={onOpenChange} title="Profile preview" description={values.candidateName || "Candidate"} size="lg" footer={<AppButton onClick={() => onOpenChange(false)}>Close</AppButton>}>
+      <ProfileSummary values={values} />
     </AppDialog>
   );
 }

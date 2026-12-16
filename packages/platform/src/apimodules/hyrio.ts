@@ -46,11 +46,13 @@ export function getCandidateDetailsById<T = unknown>(id: string | number): Promi
 }
 
 /**
- * GET /common/dropdowns: the choices of one master list. `type` names the list ("Gender", "Location" ...) and
- * `parentId` narrows it to the children of one parent (the qualifications of an education level); 0 means all.
+ * GET /common/getalldropdowns (CommonDropdownController): the choices of one master list. `type` names the list
+ * ("Gender", "Location" ...) and `parentId` narrows it to the children of one parent (the qualifications of an
+ * education level). 0 means all, so parentId is left out: the API would otherwise filter on ParentId == 0.
  */
 export function getCommonData<T = unknown>(type: string, parentId = 0): Promise<T> {
-  return apiGet<T>(`/common/dropdowns?type=${encodeURIComponent(type)}&parentId=${parentId}`);
+  const parent = parentId ? `&parentId=${parentId}` : "";
+  return apiGet<T>(`/common/getalldropdowns?type=${encodeURIComponent(type)}${parent}`);
 }
 
 /** The body of POST /hyrio/JobPosting/GetJobPostingsList (SearchJobPostDto in the API). null = no filter. */
