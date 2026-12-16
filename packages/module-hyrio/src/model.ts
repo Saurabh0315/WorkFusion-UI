@@ -50,16 +50,56 @@ export const jobPostingStatus: Record<JobPostingStatus, { label: string; tone: "
 };
 
 export interface JobPostingListItem {
-  id: string;
-  code: string;
-  title: string;
-  department: string;
-  location: string;
-  employmentType: string;
-  status: JobPostingStatus;
-  postedOn: string; // yyyy-MM-dd
-  applicants: number;
+  entityId?: number;
+    jobCode?: string | null;
+    jobTitle: string;
+    clientName: string;
+    projectName?: string;
+    departmentId?: number;
+    departmentName?: string | null;
+    numberOfPositions?:  number | null;
+    jobType?: string | null;
+    jobTypeId?: number;
+    workLocation?: string | null;
+    locationId?: number;
+    workMode?: string | null;
+    workModeId?: number;
+    requiredExperience?: number;
+    requiredQualification?: string;
+    primarySkillIds?: number[];
+secondarySkillIds?: number[];
+primarySkillName?: string;   // comma-joined, used by the list grid
+secondarySkillName?: string;
+    jobDescription?: string;
+    noticePeriod?: number;
+    hiringPriorityId?: number;     
+    jobPostWfStatusTypeId?: number;
+    jobPostWfStatusType?: string;
+    targetJoiningDate?: any;
+    recruiter?: number;
+    hiringManager?: number;
+    createdByName?: string;
+    createdOn?: any;
+    modifiedByName?: string;
+    modifiedOn?: any;
+    postedAgo?: string;
+    /** "3 days ago": how long the post has been open (the API's Age). */
+    age?: string | null;
+    isPublic?: boolean;
+    // Returned with the list (not for employees); drives the expandable sub row
+    pipelineSummary?: IJobPipelineSummary | null;
 }
+
+
+// Interview pipeline counts for one job post
+export interface IJobPipelineSummary {
+    shortlisted: number;
+    selected: number;
+    rejected: number;
+    onHold: number;
+    inProgress: number;
+}
+
 
 export type InterviewStatus = "Scheduled" | "Completed" | "Cancelled";
 export const interviewStatus: Record<InterviewStatus, { label: string; tone: "info" | "ok" | "mute" }> = {

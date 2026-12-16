@@ -9,6 +9,7 @@ const filled = (value: unknown) => (typeof value === "string" ? value.trim() !==
 
 const educationSchema = (thisYear: number) =>
   z.object({
+    entityId: z.number().optional(),
     educationLevel: picked("Education level: choose one."),
     degreeId: picked("Qualification: choose one."),
     specialization: z.string().trim().max(100, "Specialization: at most 100 characters."),
@@ -22,6 +23,7 @@ const educationSchema = (thisYear: number) =>
   });
 
 const workRowSchema = z.object({
+  entityId: z.number().optional(),
   companyName: z.string(),
   designation: z.string(),
   startDate: z.string().nullable(),
@@ -75,6 +77,7 @@ const experienceSchema = z
 
 const certificationSchema = z
   .object({
+    entityId: z.number().optional(),
     nameOfCertification: z.string(),
     nameOfInstitute: z.string(),
     examDate: z.string().nullable(),
@@ -91,6 +94,8 @@ const certificationSchema = z
 const skillSchema = (primary: boolean) =>
   z
     .object({
+      entityId: z.number().optional(),
+      certificateId: z.number().optional(),
       skillId: z.string().nullable(),
       proficiencyLevelId: z.string().nullable(),
       relevantExperience: z.number().nullable(),

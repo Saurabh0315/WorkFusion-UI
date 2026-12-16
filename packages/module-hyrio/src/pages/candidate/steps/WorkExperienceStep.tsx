@@ -1,19 +1,18 @@
-import { AppGrid, AppGridItem, AppPanel, AppStack, AppTextBox, useUiTime } from "@techraq/ui-react";
+import { AppGrid, AppGridItem, AppPanel, AppStack, useUiTime } from "@techraq/ui-react";
 import { fieldColumns, FormDateField, FormNumberField, EditableTable, FormTextField } from "@techraq-platform/platform";
 import { useEffect } from "react";
 import { useFormContext, useWatch, type Control } from "react-hook-form";
 import type { ProfileForm } from "../schema";
-import { formatExperience, monthsBetween, yearsFromMonths } from "../utils";
+import { monthsBetween, yearsFromMonths } from "../utils";
 
 const cell = { hideLabel: true } as const;
 
-/** The experience shown in a past-job row, worked out from its two dates (an empty end date means still there). */
+/** The experience of a past-job row: filled from its two dates when they change (an empty end date means still there), and editable. */
 function YearsCell({ control, index }: { control: Control<ProfileForm>; index: number }) {
   const { today } = useUiTime();
   const { setValue, getValues } = useFormContext<ProfileForm>();
   const start = useWatch({ control, name: `experience.workExperiences.${index}.startDate` });
   const end = useWatch({ control, name: `experience.workExperiences.${index}.endDate` });
-  const years = useWatch({ control, name: `experience.workExperiences.${index}.yearOfExperience` });
 
   useEffect(() => {
     const next = start ? yearsFromMonths(monthsBetween(start, end || today())) : null;
@@ -21,7 +20,7 @@ function YearsCell({ control, index }: { control: Control<ProfileForm>; index: n
   }, [start, end, index, today, setValue, getValues]);
 
   return (
-    <AppTextBox inputType="text" label="Exp yrs (Auto Calculated)" hideLabel value={formatExperience(years)} disabled />
+    <FormNumberField control={control} name={`experience.workExperiences.${index}.yearOfExperience`} label="Exp yrs" min={0} step={0.01} hideLabel />
   );
 }
 
@@ -47,10 +46,10 @@ export function WorkExperienceStep({ control }: { control: Control<ProfileForm> 
     <AppStack gap="md">
       <AppPanel title="Notice period and salary details" subtitle="Current employment, notice and salary" headingLevel={2}>
         <AppGrid columns={12}>
-          <AppGridItem span={fieldColumns.third}><FormTextField control={control} name="experience.currentCompany" inputType="text" label="Current / Last Company" placeholder="Enter Current Company" required disabled /></AppGridItem>
-          <AppGridItem span={fieldColumns.third}><FormTextField control={control} name="experience.currentDesignation" inputType="text" label="Current / Last Designation" placeholder="Enter Current Designation" required disabled /></AppGridItem>
+          <AppGridItem span={fieldColumns.third}><FormTextField control={control} name="experience.currentCompany" inputType="text" label="Current / Last Company" placeholder="Enter Current Company" required /></AppGridItem>
+          <AppGridItem span={fieldColumns.third}><FormTextField control={control} name="experience.currentDesignation" inputType="text" label="Current / Last Designation" placeholder="Enter Current Designation" required /></AppGridItem>
           <AppGridItem span={fieldColumns.third}><FormNumberField control={control} name="experience.noticePeriod" label="Notice Period (days)" min={0} step={1} required /></AppGridItem>
-          <AppGridItem span={fieldColumns.third}><FormNumberField control={control} name="experience.totalExperience" label="Total Experience (Auto Calculated)" step={0.01} disabled /></AppGridItem>
+          <AppGridItem span={fieldColumns.third}><FormNumberField control={control} name="experience.totalExperience" label="Total Experience (Auto Calculated)" step={0.01} /></AppGridItem>
           <AppGridItem span={fieldColumns.third}><FormNumberField control={control} name="experience.currentSalary" label="Current Salary (per annum)" min={0} step={1000} required /></AppGridItem>
           <AppGridItem span={fieldColumns.third}><FormNumberField control={control} name="experience.expectedSalary" label="Expected Salary (per annum)" min={0} step={1000} required /></AppGridItem>
           <AppGridItem span={fieldColumns.third}><FormNumberField control={control} name="experience.availability" label="Availability (in days)" min={0} step={1} required /></AppGridItem>
