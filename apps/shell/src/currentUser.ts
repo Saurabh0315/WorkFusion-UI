@@ -14,7 +14,7 @@ export const currentUser: Me = {
   modules: ["pm", "hyrio", "infra", "config"],
   permissions: [
     "pm.access", "pm.projects.read", "pm.resources.read",
-    "hyrio.access", "hyrio.employees.read", "hyrio.requisitions.read", "hyrio.candidates.read", "hyrio.candidates.write", "hyrio.hire", "hyrio.jobpostings.read", "hyrio.jobpostings.write", "hyrio.interviews.read",
+    "hyrio.access", "hyrio.employees.read", "hyrio.employees.write", "hyrio.requisitions.read", "hyrio.candidates.read", "hyrio.candidates.write", "hyrio.hire", "hyrio.jobpostings.read", "hyrio.jobpostings.write", "hyrio.interviews.read",
     "infra.access", "infra.users.read", "infra.roles.read", "infra.roles.manage", "infra.assets.read", "infra.assets.write", "infra.repairs.read", "config.access", "config.settings.read",
   ],
 };

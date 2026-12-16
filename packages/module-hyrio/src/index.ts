@@ -1,5 +1,6 @@
 import type { ModuleManifest } from "@techraq-platform/platform";
-import { Briefcase, CalendarClock, FileText, UserSearch, Users } from "lucide-react";
+import { Briefcase, CalendarClock, FileText, UserSearch } from "lucide-react";
+import { redirect } from "react-router";
 
 /** Hyrio: Hiring (requisitions, candidates, hire) and HRMS (employees, departments). API: /api/hyrio. */
 export const hyrioModule: ModuleManifest = {
@@ -13,7 +14,6 @@ export const hyrioModule: ModuleManifest = {
     { id: "hyrio-candidates", label: "Candidates", path: "candidates", icon: UserSearch, requires: "hyrio.candidates.read" },
     { id: "hyrio-job-postings", label: "Job postings", path: "job-postings", icon: FileText, requires: "hyrio.jobpostings.read" },
     { id: "hyrio-interviews", label: "Interviews", path: "interviews", icon: CalendarClock, requires: "hyrio.interviews.read" },
-    { id: "hyrio-employees", label: "Employees", path: "employees", icon: Users, requires: "hyrio.employees.read" },
   ],
   routes: [
     { index: true, lazy: async () => ({ Component: (await import("./pages/RequisitionsPage")).RequisitionsPage }) },
@@ -26,7 +26,7 @@ export const hyrioModule: ModuleManifest = {
     { path: "job-postings/new", lazy: async () => ({ Component: (await import("./pages/jobposting/add/JobPostingAddPage")).JobPostingAddPage }) },
     { path: "job-postings/:id/edit", lazy: async () => ({ Component: (await import("./pages/jobposting/edit/JobPostingEditPage")).JobPostingEditPage }) },
     { path: "interviews", lazy: async () => ({ Component: (await import("./pages/InterviewsPage")).InterviewsPage }) },
-    { path: "employees", lazy: async () => ({ Component: (await import("./pages/EmployeesPage")).EmployeesPage }) },
+    { path: "employees", loader: ({ request }) => redirect(`/config/settings/users${new URL(request.url).search}`), element: null },
   ],
 };
 
