@@ -1,4 +1,4 @@
-import { AppAvatar, AppBadge, AppButton, AppLink, AppPageContainer, AppPageHeader, AppSearchInput, AppStack, type AppTableColumn } from "@techraq/ui-react";
+import { AppBadge, AppLink, AppButton, AppPageContainer, AppPageHeader, AppSearchInput, AppStack, type AppTableColumn } from "@techraq/ui-react";
 import { DataTable, getCandidateslist, RequirePermission, useHasPermission, type usePagedQuery } from "@techraq-platform/platform";
 import { CirclePlus, FileUp, Filter, RefreshCw } from "lucide-react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -9,6 +9,7 @@ import { activeFilterCount, CandidateFilters, emptyFilters, type CandidateFilter
 import { CvUploadStatusDialog } from "./CvUploadStatusDialog";
 import type { CandidateApiRow, CandidateListRow } from "../model";
 import { formatExperience } from "../utils";
+import { CandidateViewDialog } from "../view/CandidateViewDialog";
 
 const days = (value: number | null | undefined) => (value ? `${value} days` : "Immediate");
 
@@ -19,12 +20,9 @@ const columnList: AppTableColumn<CandidateListRow>[] = [
     accessorKey: "name",
     minSize: 220,
     cell: ({ row }) => (
-      <AppStack direction="row" gap="sm" align="center">
-        <AppAvatar name={row.original.name} decorative />
-        <AppLink href={`/hyrio/candidates/${row.original.id}/edit`} variant="quiet">
-          {row.original.name}
-        </AppLink>
-      </AppStack>
+      <AppLink href={`/hyrio/candidates?view=${row.original.id}`} variant="quiet">
+        {row.original.name}
+      </AppLink>
     ),
   },
   { id: "email", header: "Email", accessorKey: "email", minSize: 220 },
@@ -208,6 +206,14 @@ export function CandidatesPage() {
         </AppStack>
       </RequirePermission>
       <CandidateFilters open={filtersOpen} onOpenChange={setFiltersOpen} values={filters} onApply={applyFilters} />
+      <CandidateViewDialog
+        candidateId={params.get("view")}
+        onClose={() => {
+          const next = new URLSearchParams(params);
+          next.delete("view");
+          setParams(next, { replace: true });
+        }}
+      />
       <BulkUploadDialog open={uploadOpen} onOpenChange={setUploadOpen} />
       <CvUploadStatusDialog open={statusOpen} onOpenChange={setStatusOpen} />
     </AppPageContainer>
