@@ -1,7 +1,8 @@
-import { AppAvatar, AppBadge, AppButton, AppLink, AppPageContainer, AppPageHeader, AppSearchInput, AppStack, AppText, type AppTableColumn } from "@techraq/ui-react";
+import { AppAvatar, AppBadge, AppButton, AppLink, AppPageContainer, AppPageHeader, AppSearchInput, AppStack, type AppTableColumn } from "@techraq/ui-react";
 import { DataTable, getCandidateslist, RequirePermission, useHasPermission, type usePagedQuery } from "@techraq-platform/platform";
 import { CirclePlus, FileUp, Filter, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { BulkUploadDialog } from "./BulkUploadDialog";
 import { activeFilterCount, CandidateFilters, emptyFilters, type CandidateFilterValues } from "./CandidateFilters";
@@ -9,67 +10,62 @@ import { CvUploadStatusDialog } from "./CvUploadStatusDialog";
 import type { CandidateApiRow, CandidateListRow } from "../model";
 import { formatExperience } from "../utils";
 
-/** Two lines in one cell: the main value, then a muted detail under it. */
-function TwoLines({ main, detail }: { main: string; detail: string }) {
-  return (
-    <AppStack gap="sm">
-      <AppText variant="strong">{main || "—"}</AppText>
-      <AppText variant="muted">{detail}</AppText>
-    </AppStack>
-  );
-}
-
 const days = (value: number | null | undefined) => (value ? `${value} days` : "Immediate");
 
-const columns: AppTableColumn<CandidateListRow>[] = [
+const columnList: AppTableColumn<CandidateListRow>[] = [
   {
     id: "name",
     header: "Candidate",
     accessorKey: "name",
-    minSize: 260,
+    minSize: 220,
     cell: ({ row }) => (
       <AppStack direction="row" gap="sm" align="center">
         <AppAvatar name={row.original.name} decorative />
-        <AppStack gap="sm">
-          <AppLink href={`/hyrio/candidates/${row.original.id}/edit`} variant="quiet">
-            {row.original.name}
-          </AppLink>
-          <AppText variant="muted">{row.original.email}</AppText>
-        </AppStack>
+        <AppLink href={`/hyrio/candidates/${row.original.id}/edit`} variant="quiet">
+          {row.original.name}
+        </AppLink>
       </AppStack>
     ),
   },
+  { id: "email", header: "Email", accessorKey: "email", minSize: 220 },
   {
     id: "skillset",
-    header: "Skills & Experience",
+    header: "Skills",
     accessorKey: "skillset",
-    minSize: 220,
+    minSize: 200,
     cell: ({ row }) => {
       const skills = row.original.skillset.split(",").map((s) => s.trim()).filter(Boolean);
       const more = skills.length > 2 ? ` +${skills.length - 2}` : "";
-      return <TwoLines main={`${skills.slice(0, 2).join(", ")}${more}`} detail={`${formatExperience(row.original.experience)} experience`} />;
+      return skills.length ? `${skills.slice(0, 2).join(", ")}${more}` : "—";
     },
   },
+  { id: "experience", header: "Experience", accessorKey: "experience", minSize: 120, cell: ({ row }) => formatExperience(row.original.experience) },
   { id: "location", header: "Location", accessorKey: "location", minSize: 140 },
   { id: "currentCompany", header: "Company", accessorKey: "currentCompany", minSize: 150 },
   { id: "noticePeriod", header: "Notice", accessorKey: "noticePeriod", minSize: 110, cell: ({ row }) => days(row.original.noticePeriod) },
-  { id: "candidateSource", header: "Source", accessorKey: "candidateSource", minSize: 150 },
-  { id: "lastActionOn", header: "Last Actioned", accessorKey: "lastActionOn", minSize: 160, cell: ({ row }) => <TwoLines main={row.original.lastActionOn.slice(0, 10)} detail={row.original.lastActionBy} /> },
+  { id: "candidateSource", header: "Source", accessorKey: "candidateSource", minSize: 130 },
+  { id: "lastActionOn", header: "Last Actioned", accessorKey: "lastActionOn", minSize: 140, cell: ({ row }) => row.original.lastActionOn.slice(0, 10) },
   {
     id: "status",
     header: "Status",
-    enableSorting: false,
-    minSize: 130,
-    cell: ({ row }) => (
-      <AppStack gap="sm" align="start">
-        {row.original.status ? <AppBadge tone={row.original.status === "Rejected" ? "bad" : row.original.status === "On hold" ? "warn" : "info"}>{row.original.status}</AppBadge> : null}
-        <AppBadge tone={row.original.profileStatus === "Submitted" ? "ok" : "warn"} dot>
-          {row.original.profileStatus}
+    minSize: 150,
+    cell: ({ row }) => {
+      const { status, profileStatus } = row.original;
+      if (status) return <AppBadge tone={status === "Rejected" ? "bad" : status === "On hold" ? "warn" : "info"}>{status}</AppBadge>;
+      return (
+        <AppBadge tone={profileStatus === "Submitted" ? "ok" : "warn"} dot>
+          {profileStatus}
         </AppBadge>
-      </AppStack>
-    ),
+      );
+    },
   },
 ];
+
+// The API returns the newest first and takes no sort, so the headers do not sort (sorting one page would mislead).
+const columns: AppTableColumn<CandidateListRow>[] = columnList.map((column) => ({ ...column, enableSorting: false }));
+
+/** An API row as a list row (string id, no nulls where the cells expect text). */
+const toRow = ({ candidateId, skillset, status, ...rest }: CandidateApiRow): CandidateListRow => ({ ...rest, id: String(candidateId), skillset: skillset ?? "", status: status ?? "" });
 
 /** `search` is read by usePagedQuery itself; the others are extra query values. */
 const extraKeys = ["qualification", "experienceFrom", "experienceTo", "location", "currentCompany", "noticePeriod", "availability"] as const;
@@ -84,25 +80,6 @@ export function CandidatesPage() {
   const [statusOpen, setStatusOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [sort, setSort] = useState<{ id: string; desc: boolean } | undefined>({ id: "lastActionOn", desc: true });
-
-  // The list comes from getCandidateslist (axios, through the platform's apiconfig).
-  const [data, setData] = useState<CandidateListRow[]>();
-  const [error, setError] = useState<Error | null>(null);
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      const res:any = await getCandidateslist<CandidateApiRow>();
-    
-      const list: CandidateApiRow[] = Array.isArray(res) ? res : res.result ?? [];
-      setData(list.map<CandidateListRow>(({ candidateId, skillset, status, ...rest }) => ({ ...rest, id: String(candidateId), skillset: skillset ?? "", status: status ?? "" })));
-    } catch (err) {
-      setError(err instanceof Error ? err : new Error("The candidates could not be loaded."));
-    }
-  }, []);
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   const numberParam = (name: string) => (params.get(name) === null ? null : Number(params.get(name)));
   const filters: CandidateFilterValues = {
@@ -116,7 +93,29 @@ export function CandidatesPage() {
     availability: numberParam("availability"),
   };
 
+  // One page from the API, filtered there. A new page, page size or filter loads again; the old rows stay (dimmed) meanwhile.
+  const query = useQuery({
+    queryKey: ["hyrio-candidates", page, pageSize, filters],
+    queryFn: async () => {
+      const result = await getCandidateslist<CandidateApiRow>({
+        pageNumber: page,
+        pageSize :pageSize,
+        globalsearchtext: filters.search.trim(),
+        qualification: filters.qualification,
+        experienceFrom: filters.experienceFrom,
+        experienceTo: filters.experienceTo,
+        location: filters.location.trim(),
+        currentCompany: filters.currentCompany.trim(),
+        noticePeriod: filters.noticePeriod,
+        availability: filters.availability,
+      });
+      return { ...result, items: result.items.map(toRow) };
+    },
+    placeholderData: keepPreviousData,
+  });
+
   const applyFilters = (next: CandidateFilterValues) => {
+    setPage(1);
     const search = new URLSearchParams(params);
     for (const key of filterKeys) {
       const value = next[key];
@@ -127,49 +126,28 @@ export function CandidatesPage() {
     setParams(search, { replace: true });
   };
 
-  // The endpoint takes no paging arguments, so search, filters, sorting and paging are applied here on the rows it returns.
-  const rows = useMemo(() => {
-    const text = filters.search.trim().toLowerCase();
-    const has = (value: string, part: string) => !part.trim() || value.toLowerCase().includes(part.trim().toLowerCase());
-    const found = (data ?? []).filter(
-      (r) =>
-        (!text || [r.name, r.email, r.mobileNumber].some((v) => v.toLowerCase().includes(text))) &&
-        has(r.location, filters.location) &&
-        has(r.currentCompany, filters.currentCompany) &&
-        (filters.experienceFrom === null || r.experience >= filters.experienceFrom) &&
-        (filters.experienceTo === null || r.experience <= filters.experienceTo),
-    );
-    if (!sort) return found;
-    const key = sort.id as keyof CandidateListRow;
-    return [...found].sort((x, y) => (x[key] < y[key] ? -1 : x[key] > y[key] ? 1 : 0) * (sort.desc ? -1 : 1));
-  }, [data, filters.search, filters.location, filters.currentCompany, filters.experienceFrom, filters.experienceTo, sort]);
-
-  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
-  const currentPage = Math.min(page, pageCount);
+  const totalCount = query.data?.totalCount ?? 0;
   const paged = {
-    state: { page: currentPage, pageSize, sort, search: filters.search },
+    state: { page, pageSize, sort: undefined, search: filters.search },
     update: (patch: { search?: string }) => applyFilters({ ...filters, search: patch.search ?? filters.search }),
-    query: { data: { items: rows.slice((currentPage - 1) * pageSize, currentPage * pageSize), totalCount: rows.length, page: currentPage, pageSize }, isPending: data === undefined && !error, error, refetch: load } as unknown as ReturnType<typeof usePagedQuery<CandidateListRow>>["query"],
+    query: query as unknown as ReturnType<typeof usePagedQuery<CandidateListRow>>["query"],
     server: {
-      totalCount: rows.length,
-      page: currentPage,
+      totalCount,
+      page,
       pageSize,
-      sort,
-      stale: false,
+      sort: undefined,
+      stale: query.isPlaceholderData,
       onPageChange: setPage,
       onPageSizeChange: (size: number) => {
         setPageSize(size);
         setPage(1);
       },
-      onSortChange: (next: { id: string; desc: boolean } | undefined) => {
-        setSort(next);
-        setPage(1);
-      },
+      onSortChange: () => {},
     },
   };
   // The search box has its own field above the table, so the Filters button counts only the other filters.
   const count = activeFilterCount({ ...filters, search: "" });
-  const total = data?.length;
+  const total = query.data?.totalCount;
 
   return (
     <AppPageContainer width="wide">

@@ -3,7 +3,8 @@ import { FormNumberField, FormSelect, EditableTable, FormTextField } from "@tech
 import { useState } from "react";
 import type { Control } from "react-hook-form";
 import { NotifySkillDialog } from "./NotifySkillDialog";
-import { proficiencyLevels, skills } from "../options";
+import { COMMON } from "../options";
+import { useCommonOptions } from "../useCommonOptions";
 import type { ProfileForm } from "../schema";
 
 const cell = { hideLabel: true } as const;
@@ -11,6 +12,8 @@ const cell = { hideLabel: true } as const;
 type SkillGroup = "primarySkills" | "secondarySkills" | "tertiarySkills";
 
 function SkillTable({ control, name, primary }: { control: Control<ProfileForm>; name: SkillGroup; primary: boolean }) {
+  const skills = useCommonOptions(COMMON.skill).options;
+  const proficiencyLevels = useCommonOptions(COMMON.proficiency).options;
   return (
     <EditableTable
       control={control}
