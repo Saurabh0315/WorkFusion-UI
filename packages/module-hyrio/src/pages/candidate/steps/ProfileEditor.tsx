@@ -162,17 +162,18 @@ export function ProfileEditor({ initial, initialId }: { initial: ProfileForm; in
               ) : null}
             </AppStack>
             <AppStack direction="row" gap="sm" align="center" wrap>
-              {step < last ? (
-                <AppButton variant="ghost" endIcon={<ChevronRight aria-hidden="true" />} onClick={() => goTo(step + 1)}>
-                  {steps[step + 1]?.label}
-                </AppButton>
-              ) : null}
               <AppButton variant="outline" loading={saving} onClick={() => void saveDraft()}>
                 Save As Draft
               </AppButton>
-              <AppButton startIcon={<Check aria-hidden="true" />} loading={saving} onClick={() => void submit()}>
-                {initialId ? "Update" : "Submit"}
-              </AppButton>
+              {step < last ? (
+                <AppButton endIcon={<ChevronRight aria-hidden="true" />} onClick={() => goTo(step + 1)}>
+                  Next: {steps[step + 1]?.label}
+                </AppButton>
+              ) : (
+                <AppButton startIcon={<Check aria-hidden="true" />} loading={saving} onClick={() => void submit()}>
+                  {initialId ? "Update" : "Submit"}
+                </AppButton>
+              )}
             </AppStack>
           </AppStack>
         </AppPanel>

@@ -1,4 +1,4 @@
-import { AppAvatar, AppBadge, AppButton, AppLink, AppPageContainer, AppPageHeader, AppSearchInput, AppStack, AppText, type AppTableColumn } from "@techraq/ui-react";
+import { AppAvatar, AppBadge, AppButton, AppLink, AppPageContainer, AppPageHeader, AppSearchInput, AppStack, type AppTableColumn } from "@techraq/ui-react";
 import { DataTable, getCandidateslist, RequirePermission, useHasPermission, type usePagedQuery } from "@techraq-platform/platform";
 import { CirclePlus, FileUp, Filter, RefreshCw } from "lucide-react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -10,16 +10,6 @@ import { CvUploadStatusDialog } from "./CvUploadStatusDialog";
 import type { CandidateApiRow, CandidateListRow } from "../model";
 import { formatExperience } from "../utils";
 
-/** Two lines in one cell: the main value, then a muted detail under it. */
-function TwoLines({ main, detail }: { main: string; detail: string }) {
-  return (
-    <AppStack gap="sm">
-      <AppText variant="strong">{main || "—"}</AppText>
-      <AppText variant="muted">{detail}</AppText>
-    </AppStack>
-  );
-}
-
 const days = (value: number | null | undefined) => (value ? `${value} days` : "Immediate");
 
 const columnList: AppTableColumn<CandidateListRow>[] = [
@@ -27,48 +17,47 @@ const columnList: AppTableColumn<CandidateListRow>[] = [
     id: "name",
     header: "Candidate",
     accessorKey: "name",
-    minSize: 260,
+    minSize: 220,
     cell: ({ row }) => (
       <AppStack direction="row" gap="sm" align="center">
         <AppAvatar name={row.original.name} decorative />
-        <AppStack gap="sm">
-          <AppLink href={`/hyrio/candidates/${row.original.id}/edit`} variant="quiet">
-            {row.original.name}
-          </AppLink>
-          <AppText variant="muted">{row.original.email}</AppText>
-        </AppStack>
+        <AppLink href={`/hyrio/candidates/${row.original.id}/edit`} variant="quiet">
+          {row.original.name}
+        </AppLink>
       </AppStack>
     ),
   },
+  { id: "email", header: "Email", accessorKey: "email", minSize: 220 },
   {
     id: "skillset",
-    header: "Skills & Experience",
+    header: "Skills",
     accessorKey: "skillset",
-    minSize: 220,
+    minSize: 200,
     cell: ({ row }) => {
       const skills = row.original.skillset.split(",").map((s) => s.trim()).filter(Boolean);
       const more = skills.length > 2 ? ` +${skills.length - 2}` : "";
-      return <TwoLines main={`${skills.slice(0, 2).join(", ")}${more}`} detail={`${formatExperience(row.original.experience)} experience`} />;
+      return skills.length ? `${skills.slice(0, 2).join(", ")}${more}` : "—";
     },
   },
+  { id: "experience", header: "Experience", accessorKey: "experience", minSize: 120, cell: ({ row }) => formatExperience(row.original.experience) },
   { id: "location", header: "Location", accessorKey: "location", minSize: 140 },
   { id: "currentCompany", header: "Company", accessorKey: "currentCompany", minSize: 150 },
   { id: "noticePeriod", header: "Notice", accessorKey: "noticePeriod", minSize: 110, cell: ({ row }) => days(row.original.noticePeriod) },
-  { id: "candidateSource", header: "Source", accessorKey: "candidateSource", minSize: 150 },
-  { id: "lastActionOn", header: "Last Actioned", accessorKey: "lastActionOn", minSize: 160, cell: ({ row }) => <TwoLines main={row.original.lastActionOn.slice(0, 10)} detail={row.original.lastActionBy} /> },
+  { id: "candidateSource", header: "Source", accessorKey: "candidateSource", minSize: 130 },
+  { id: "lastActionOn", header: "Last Actioned", accessorKey: "lastActionOn", minSize: 140, cell: ({ row }) => row.original.lastActionOn.slice(0, 10) },
   {
     id: "status",
     header: "Status",
-    enableSorting: false,
-    minSize: 130,
-    cell: ({ row }) => (
-      <AppStack gap="sm" align="start">
-        {row.original.status ? <AppBadge tone={row.original.status === "Rejected" ? "bad" : row.original.status === "On hold" ? "warn" : "info"}>{row.original.status}</AppBadge> : null}
-        <AppBadge tone={row.original.profileStatus === "Submitted" ? "ok" : "warn"} dot>
-          {row.original.profileStatus}
+    minSize: 150,
+    cell: ({ row }) => {
+      const { status, profileStatus } = row.original;
+      if (status) return <AppBadge tone={status === "Rejected" ? "bad" : status === "On hold" ? "warn" : "info"}>{status}</AppBadge>;
+      return (
+        <AppBadge tone={profileStatus === "Submitted" ? "ok" : "warn"} dot>
+          {profileStatus}
         </AppBadge>
-      </AppStack>
-    ),
+      );
+    },
   },
 ];
 
