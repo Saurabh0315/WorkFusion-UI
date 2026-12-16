@@ -50,6 +50,9 @@ export interface RowAction {
   onSelect?: () => void;
 }
 
+/** Every list table lets the user drag a column edge to widen or narrow it, and pick which columns show (a stable object: features cannot change while a table is mounted). */
+const columnFeatures = { columns: tableColumns({ resizing: true }) };
+
 /**
  * The application's list table: a bordered panel with a quiet uppercase header, roomy rows and a
  * footer that reads "Showing 11–20 of 57 assets" beside a pager (rows per page, previous and next,
@@ -57,6 +60,8 @@ export interface RowAction {
  *
  *   const paged = usePagedQuery<Asset>("infra-assets", "/infra/assets");
  *   <DataTable id="assets" label="Assets" itemName="assets" columns={columns} paged={paged} getRowId={(a) => a.id} />
+ *
+ * Drag the edge of a column header to widen or narrow that column; the column menu shows or hides columns.
  *
  * The header look comes from the table tokens in apps/shell/src/index.css, so it follows the theme.
  */
@@ -107,7 +112,8 @@ export function DataTable<T>({ id, label, columns, paged, getRowId, getRowLabel,
         emptyState={emptyState ?? { title: "Nothing to show", description: "Try another search or filter." }}
         server={server}
         enablePagination={false}
-        {...(actions ? { features: { columns: tableColumns() }, initialState: { columnPinning: { right: ["actions"] } } } : {})}
+        features={columnFeatures}
+        {...(actions ? { initialState: { columnPinning: { right: ["actions"] } } } : {})}
       />
       {/* The pager is compact: smaller control height and padding than the form fields (tokens set on the wrapper). */}
       {total > 0 ? (

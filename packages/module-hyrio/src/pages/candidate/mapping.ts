@@ -156,7 +156,7 @@ export function fromDetails(details: unknown, today: string): ProfileForm {
   const blank = emptyProfile(today);
   const ex: Json = d.candidateExperience ?? {};
   const skillsOf = (categoryId: number, fallback: ProfileForm["primarySkills"]) => {
-    const rows = ((d.candidateSkills ?? []) as Json[]).filter((s) => Number(s.skillCategoryId) === categoryId);
+    const rows = ((d.candidateSkills ?? []) as Json[]).filter((s) => (Number(s.skillCategoryId) || 1) === categoryId); // no category (null) counts as primary
     return rows.length
       ? rows.map((s) => ({
           entityId: numberOrNull(s.entityId) ?? undefined,

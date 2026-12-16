@@ -64,6 +64,10 @@ export function ProfileEditor({ initial, initialId }: { initial: ProfileForm; in
         return;
       }
       appToast.success(status === SubmitStatus.Submitted ? (entityId ? "Profile updated" : "Profile submitted") : "Draft saved");
+      if (status === SubmitStatus.Submitted) {
+        navigate(LIST_PATH);
+        return;
+      }
       const saved = typeof res === "number" ? res : typeof body?.result === "number" ? body.result : entityId;
       if (!entityId && saved) navigate(`/hyrio/candidates/${saved}/edit`, { replace: true });
     } catch (error) {

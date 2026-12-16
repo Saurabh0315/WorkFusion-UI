@@ -1,4 +1,4 @@
-import { apiGet, apiPost, type PagedResult } from "../apiconfig";
+import { apiDelete, apiGet, apiPost, apiPut, type PagedResult } from "../apiconfig";
 
 /**
  * The body of POST /hyrio/Candidates/GetAllCandidates (CandidateListSearchDTO in the API).
@@ -103,4 +103,41 @@ export const emptyJobPostingSearch: SearchJobPostingDto = {
 export async function getJobPostingsList<T = unknown>(search: SearchJobPostingDto): Promise<T[]> {
   const response = await apiPost<{ result: T[] | null }>("/hyrio/JobPosting/GetJobPostingsList", search);
   return response.result ?? [];
+}
+
+// ---- Job posting: one record, its lookups and its actions. The paths are the old Hyrio ones moved under /hyrio/JobPosting; confirm them with the API. ----
+
+export function getJobPostingById<T = unknown>(id: string | number): Promise<T> {
+  return apiGet<T>(`/hyrio/JobPosting/${id}`);
+}
+export function addJobPosting<T = unknown>(body: unknown): Promise<T> {
+  return apiPost<T>("/hyrio/JobPosting", body);
+}
+export function updateJobPosting<T = unknown>(id: string | number, body: unknown): Promise<T> {
+  return apiPut<T>(`/hyrio/JobPosting/${id}`, body);
+}
+export function deleteJobPosting(id: string | number): Promise<void> {
+  return apiDelete(`/hyrio/JobPosting/${id}`);
+}
+export function markJobPostingOpen<T = unknown>(id: string | number): Promise<T> {
+  return apiPost<T>("/hyrio/JobPosting/MarkAsOpen", { entityId: Number(id) });
+}
+
+/** The lookups of the job posting list and form, each a GET that returns `{ result: [{ value, label }] }`. */
+export const jobPostingLookups = {
+  department: "/hyrio/departments/GetAllDepartments",
+  location: "/hyrio/locations/GetLocationsDropDown",
+  status: "/hyrio/JobPosting/GetJobPostWfStatusTypeOptions",
+  jobType: "/hyrio/GlobalMaster/GetJobTypeOptions",
+  workMode: "/hyrio/GlobalMaster/GetWorkModeOptions",
+  primarySkill: "/hyrio/demandrequest/getprimaryskills",
+  secondarySkill: "/hyrio/demandrequest/getotherskills",
+  priority: "/hyrio/GlobalMaster/GetHiringPriority",
+  recruiter: "/hyrio/users/GetRecruitersforDropdown",
+  hiringManager: "/hyrio/users/GetHiringManagersforDropdown",
+} as const;
+export type JobPostingLookup = keyof typeof jobPostingLookups;
+
+export function getJobPostingLookup<T = unknown>(lookup: JobPostingLookup): Promise<T> {
+  return apiGet<T>(jobPostingLookups[lookup]);
 }
