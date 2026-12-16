@@ -85,6 +85,8 @@ async function fetchEmployees(search: string, page: number, pageSize: number, so
 
 export function EmployeesPage() {
   const [params, setParams] = useSearchParams();
+  const canViewSettings = useHasPermission("config.settings.read");
+  const canReadEmployees = useHasPermission("hyrio.employees.read");
   const canWrite = useHasPermission("hyrio.employees.write");
   const confirm = useConfirm();
   const toast = useUiToast();
@@ -110,7 +112,7 @@ export function EmployeesPage() {
     queryKey: ["hyrio-employees", search, page, pageSize, sort],
     queryFn: () => fetchEmployees(search, page, pageSize, sort),
     placeholderData: keepPreviousData,
-    enabled: !searchTooShort,
+    enabled: canViewSettings && canReadEmployees && !searchTooShort,
   });
 
   const deleteEmployee = useMutation({
@@ -147,40 +149,42 @@ export function EmployeesPage() {
 
   return (
     <AppPageContainer width="wide">
-      <AppPageHeader title="Employees" subtitle="HRMS: every module links to these records (project allocations, user accounts, assets)." />
-      <RequirePermission permission="hyrio.employees.read">
-        <AppStack gap="md">
-          <AppSearchInput label="Search employees" hideLabel placeholder="Search by name, email, code or role" defaultValue={search} onSearch={(text) => paged.update({ search: text })} width="md" />
-          <DataTable<EmployeeSummary>
-            id="employees"
-            label="Employees"
-            itemName="employees"
-            columns={columns}
-            paged={paged}
-            getRowId={(e) => e.id}
-            getRowLabel={(e) => e.name}
-            actions={(e) => [
-              { id: "edit", label: `Edit ${e.name}`, kind: "edit", disabledReason: "Employee editing is not available yet." },
-              {
-                id: "delete",
-                label: `Delete ${e.name}`,
-                kind: "delete",
-                disabledReason: canWrite ? undefined : "You do not have permission to delete employees.",
-                onSelect: () => {
-                  void confirm({
-                    title: "Delete employee?",
-                    message: `Are you sure you want to delete ${e.name}? This will deactivate the employee.`,
-                    tone: "danger",
-                    confirmLabel: "OK",
-                    cancelLabel: "Cancel",
-                    action: () => deleteEmployee.mutateAsync(e),
-                  });
+      <AppPageHeader title="User Management" subtitle="HRMS: every module links to these records (project allocations, user accounts, assets)." backHref="/config/settings" backLabel="Back to settings" />
+      <RequirePermission permission="config.settings.read">
+        <RequirePermission permission="hyrio.employees.read">
+          <AppStack gap="md">
+            <AppSearchInput label="Search employees" hideLabel placeholder="Search by name, email, code or role" defaultValue={search} onSearch={(text) => paged.update({ search: text })} width="md" />
+            <DataTable<EmployeeSummary>
+              id="employees"
+              label="User Management"
+              itemName="employees"
+              columns={columns}
+              paged={paged}
+              getRowId={(e) => e.id}
+              getRowLabel={(e) => e.name}
+              actions={(e) => [
+                { id: "edit", label: `Edit ${e.name}`, kind: "edit", disabledReason: "Employee editing is not available yet." },
+                {
+                  id: "delete",
+                  label: `Delete ${e.name}`,
+                  kind: "delete",
+                  disabledReason: canWrite ? undefined : "You do not have permission to delete employees.",
+                  onSelect: () => {
+                    void confirm({
+                      title: "Delete employee?",
+                      message: `Are you sure you want to delete ${e.name}? This will deactivate the employee.`,
+                      tone: "danger",
+                      confirmLabel: "OK",
+                      cancelLabel: "Cancel",
+                      action: () => deleteEmployee.mutateAsync(e),
+                    });
+                  },
                 },
-              },
-            ]}
-            emptyState={searchTooShort ? null : { title: "No employees match", description: "Try another search." }}
-          />
-        </AppStack>
+              ]}
+              emptyState={searchTooShort ? null : { title: "No employees match", description: "Try another search." }}
+            />
+          </AppStack>
+        </RequirePermission>
       </RequirePermission>
     </AppPageContainer>
   );
