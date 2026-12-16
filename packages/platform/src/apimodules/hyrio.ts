@@ -1,49 +1,38 @@
 import { apiGet, apiPost, type PagedResult } from "../apiconfig";
 
-const data:any = 
-{
-
-  "pageSize": 1,
-
-  "pageNumber": 20,
-
-  "skillIds": [
-
-    0
-
-  ],
-
-  "jobId": 0,
-
-  "globalsearchtext": "",
-
-  "experienceFrom": 0,
-
-  "experienceTo": 0,
-
-  "qualification": "",
-
-  "location": "",
-
-  "noticePeriod": 0,
-
-  "currentCompany": "",
-
-  "candidateSourceIds": [
-
-    0
-
-  ],
-
-  "availability": 0,
-
-  "isExport": true
-
+/**
+ * The body of POST /hyrio/Candidates/GetAllCandidates (CandidateListSearchDTO in the API).
+ * Leave a filter out (or null / "" / []) for "any": the API treats 0 as a real value.
+ */
+export interface CandidateSearchRequest {
+  pageNumber: number;
+  pageSize: number;
+  globalsearchtext?: string | null;
+  skillIds?: number[] | null;
+  jobId?: number | null;
+  experienceFrom?: number | null;
+  experienceTo?: number | null;
+  qualification?: string | null;
+  location?: string | null;
+  noticePeriod?: number | null;
+  currentCompany?: string | null;
+  candidateSourceIds?: number[] | null;
+  availability?: number | null;
+  isExport?: boolean;
 }
- 
-/** GET /hyrio/Candidates/GetAllCandidates: all candidates (one page). Say the row type: getCandidateslist<CandidateListItem>(). */
-export function getCandidateslist<T = unknown>(): Promise<PagedResult<T>> {
-  return apiPost<PagedResult<T>>("/hyrio/Candidates/GetAllCandidates", data);
+
+/** Drops the filters that are not set, so the API reads them as "any". */
+const setFiltersOnly = (request: CandidateSearchRequest) =>
+  Object.fromEntries(Object.entries(request).filter(([, v]) => v !== undefined && v !== null && v !== "" && !(Array.isArray(v) && v.length === 0)));
+
+/**
+ * POST /hyrio/Candidates/GetAllCandidates: one page of candidates matching the filters. The API wraps it as
+ * { statusCode, result: { items, totalCount, pageNumber, pageSize } }; this returns it as a PagedResult.
+ */
+export async function getCandidateslist<T = unknown>(request: CandidateSearchRequest): Promise<PagedResult<T>> {
+  const res = await apiPost<{ result?: { items?: T[]; totalCount?: number; pageNumber?: number; pageSize?: number } | null }>("/hyrio/Candidates/GetAllCandidates", setFiltersOnly(request));
+  const page = res?.result;
+  return { items: page?.items ?? [], totalCount: page?.totalCount ?? 0, page: page?.pageNumber ?? request.pageNumber, pageSize: page?.pageSize ?? request.pageSize };
 }
 
 /** POST /hyrio/Candidates/AddCandidate: adds a candidate (`entityId` 0) or updates one (its `entityId`). */
@@ -103,7 +92,7 @@ export const emptyJobPostingSearch: SearchJobPostingDto = {
   createdOn: null,
   modifiedOn: null,
   pageNumber: 1,
-  pageSize: 20,
+  pageSize: 10,
 };
 
 /**
