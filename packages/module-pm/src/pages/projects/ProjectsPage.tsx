@@ -1,11 +1,11 @@
-import { AppAvatar, AppBadge, AppButton, AppLink, AppPageContainer, AppPageHeader, AppSearchInput, AppStack, AppTabs, AppTagGroup, AppText, FormatDataType, type AppTableColumn } from "@techraq/ui-react";
+import { AppAvatar, AppBadge, AppButton, AppLink, AppPageContainer, AppPageHeader, AppSearchInput, AppStack, AppTagGroup, AppText, FormatDataType, type AppTableColumn } from "@techraq/ui-react";
 import { DataTable, RequirePermission, useHasPermission, type usePagedQuery } from "@techraq-platform/platform";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, CirclePlus, Filter } from "lucide-react";
 import { useState } from "react";
-import { healthTone, statusTone, type Project, type ProjectHealth, type ProjectPriority, type ProjectScope, type ProjectStatus } from "./model";
+import { healthTone, statusTone, type Project, type ProjectHealth, type ProjectPriority, type ProjectStatus } from "./model";
 import { activeProjectFilterCount, emptyProjectFilters, ProjectFilters, type ProjectFilterValues } from "./ProjectFilters";
-import { staticProjectCount, staticProjects, type ProjectQuery } from "./staticData";
+import { staticProjects, type ProjectQuery } from "./staticData";
 
 const priorityTone = { Low: "mute", Medium: "info", High: "warn", Critical: "bad" } as const;
 
@@ -58,18 +58,11 @@ const columns: AppTableColumn<Project>[] = [
   { id: "endDate", header: "Target end", accessorKey: "endDate", format: FormatDataType.Date, minSize: 120 },
 ];
 
-const tabs: { id: ProjectScope; label: string }[] = [
-  { id: "all", label: "All I can see" },
-  { id: "mine", label: "Managed by me" },
-  { id: "member", label: "I’m a member" },
-];
-
 const filterLabels = { status: "Status", priority: "Priority", health: "Health" } as const;
 
-/** Projects: the list with tabs for what the user can see, search, filters, sorting and paging (static data for now). */
+/** Projects: the list with search, filters, sorting and paging (static data for now). */
 export function ProjectsPage() {
   const canWrite = useHasPermission("pm.projects.write");
-  const [scope, setScope] = useState<ProjectScope>("all");
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<ProjectFilterValues>(emptyProjectFilters);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -78,9 +71,9 @@ export function ProjectsPage() {
   const [pageSize, setPageSize] = useState(10);
 
   const query = useQuery({
-    queryKey: ["pm-projects", scope, search, filters, sort, page, pageSize],
+    queryKey: ["pm-projects", search, filters, sort, page, pageSize],
     queryFn: () => {
-      const all = staticProjects({ scope, search, status: filters.status as ProjectStatus | null, priority: filters.priority as ProjectPriority | null, health: filters.health as ProjectHealth | null, sort });
+      const all = staticProjects({ scope: "all", search, status: filters.status as ProjectStatus | null, priority: filters.priority as ProjectPriority | null, health: filters.health as ProjectHealth | null, sort });
       return Promise.resolve({ items: all.slice((page - 1) * pageSize, page * pageSize), totalCount: all.length, page, pageSize });
     },
     placeholderData: keepPreviousData,
@@ -121,34 +114,6 @@ export function ProjectsPage() {
   const count = activeProjectFilterCount(filters);
   const chips = (Object.keys(filterLabels) as (keyof ProjectFilterValues)[]).filter((k) => filters[k]).map((k) => ({ value: k, label: `${filterLabels[k]}: ${filters[k]}` }));
 
-  const list = (
-    <AppStack gap="md">
-      <AppStack direction="row" gap="sm" align="center" wrap>
-        <AppSearchInput label="Search projects" hideLabel placeholder="Search by name or ID" defaultValue={search} onSearch={(text) => paged.update({ search: text })} width="md" />
-        <AppButton variant="outline" startIcon={<Filter aria-hidden="true" />} badgeCount={count || undefined} onClick={() => setFiltersOpen(true)}>
-          {count ? `Filters · ${count}` : "Filters"}
-        </AppButton>
-        {chips.length ? <AppTagGroup label="Applied filters" items={chips} onRemove={(key) => applyFilters({ ...filters, [key]: null })} /> : null}
-        {chips.length ? (
-          <AppButton variant="ghost" onClick={() => applyFilters(emptyProjectFilters)}>
-            Clear all
-          </AppButton>
-        ) : null}
-      </AppStack>
-      <DataTable<Project>
-        id="pm-projects"
-        label="Projects"
-        itemName="projects"
-        columns={columns}
-        paged={paged}
-        getRowId={(p) => p.id}
-        getRowLabel={(p) => p.name}
-        density="comfortable"
-        emptyState={{ title: "No projects match these filters", description: "Try another search or clear the filters." }}
-      />
-    </AppStack>
-  );
-
   return (
     <AppPageContainer width="wide">
       <AppPageHeader
@@ -163,17 +128,31 @@ export function ProjectsPage() {
         }
       />
       <RequirePermission permission="pm.projects.read">
-        <AppTabs
-          id="pm-project-scope"
-          label="Which projects"
-          variant="underline"
-          value={scope}
-          onValueChange={(id) => {
-            setScope(id as ProjectScope);
-            reset();
-          }}
-          tabs={tabs.map((t) => ({ id: t.id, label: t.label, badge: staticProjectCount(t.id), content: list }))}
-        />
+        <AppStack gap="md">
+          <AppStack direction="row" gap="sm" align="center" wrap>
+            <AppSearchInput label="Search projects" hideLabel placeholder="Search by name or ID" defaultValue={search} onSearch={(text) => paged.update({ search: text })} width="md" />
+            <AppButton variant="outline" startIcon={<Filter aria-hidden="true" />} badgeCount={count || undefined} onClick={() => setFiltersOpen(true)}>
+              {count ? `Filters · ${count}` : "Filters"}
+            </AppButton>
+            {chips.length ? <AppTagGroup label="Applied filters" items={chips} onRemove={(key) => applyFilters({ ...filters, [key]: null })} /> : null}
+            {chips.length ? (
+              <AppButton variant="ghost" onClick={() => applyFilters(emptyProjectFilters)}>
+                Clear all
+              </AppButton>
+            ) : null}
+          </AppStack>
+          <DataTable<Project>
+            id="pm-projects"
+            label="Projects"
+            itemName="projects"
+            columns={columns}
+            paged={paged}
+            getRowId={(p) => p.id}
+            getRowLabel={(p) => p.name}
+            density="comfortable"
+            emptyState={{ title: "No projects match these filters", description: "Try another search or clear the filters." }}
+          />
+        </AppStack>
       </RequirePermission>
       <ProjectFilters open={filtersOpen} onOpenChange={setFiltersOpen} values={filters} onApply={applyFilters} />
     </AppPageContainer>
