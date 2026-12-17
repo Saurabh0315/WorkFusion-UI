@@ -1,21 +1,39 @@
-import { apiDelete, apiGet, apiPost, apiPut, type PagedResult } from "../apiconfig";
+﻿import { apiDelete, apiGet, apiPost, apiPut, type PagedResult } from "../apiconfig";
 
-/** GET /common/dropdowns: every value of one master list (`type` is "Manufacturer", "Asset Category" ...). */
-export function getAllCommonData<T = unknown>(type: string, parentId: string): Promise<PagedResult<T>> {
-  return apiGet<PagedResult<T>>(`/common/dropdowns?type=${encodeURIComponent(type)}&parentId=${parentId}`);
+/** GET /common/getalltypes: get all configuration types for dropdown. */
+export function getConfigTypes<T = unknown>(): Promise<T> {
+  return apiGet<T>(`/common/getalltypes`);
 }
 
-/** POST /common/dropdowns: adds one value to a master list. */
-export function addCommonData<T = unknown>(type: string, body: { name: string }): Promise<T> {
-  return apiPost<T>("/common/dropdowns", { entityId: 0, type, ...body });
+/** GET /common/getalldropdowns?type=Location: get all values of one master list with pagination, sorting, and search. */
+export function getAllCommonData<T = unknown>(
+  type: string, 
+  pageNumber?: number, 
+  pageSize?: number, 
+  sortBy?: string, 
+  sortOrder?: string,
+  search?: string
+): Promise<PagedResult<T>> {
+  let url = `/common/getalldropdowns?type=${encodeURIComponent(type)}`;
+  if (pageNumber !== undefined) url += `&pageNumber=${pageNumber}`;
+  if (pageSize !== undefined) url += `&pageSize=${pageSize}`;
+  if (sortBy !== undefined) url += `&sortBy=${encodeURIComponent(sortBy)}`;
+  if (sortOrder !== undefined) url += `&sortOrder=${sortOrder}`;
+  if (search !== undefined && search.trim() !== "") url += `&search=${encodeURIComponent(search)}`;
+  return apiGet<PagedResult<T>>(url);
 }
 
-/** PUT /common/dropdowns/:id: renames one value of a master list. */
-export function updateCommonData<T = unknown>(type: string, id: string, body: { name: string }): Promise<T> {
-  return apiPut<T>(`/common/dropdowns/${id}`, { entityId: Number(id), type, ...body });
+/** POST /common/createdropdown: adds one value to a master list. */
+export function addCommonData<T = unknown>(type: string, body: { name: string; parentId?: number }): Promise<T> {
+  return apiPost<T>(`/common/createdropdown`, { type, ...body });
 }
 
-/** DELETE /common/dropdowns/:id: removes one value from a master list. */
-export function deleteCommonData(type: string, id: string): Promise<void> {
-  return apiDelete(`/common/dropdowns/${id}?type=${encodeURIComponent(type)}`);
+/** PUT /common/updatedropdown/:id: updates one value of a master list. */
+export function updateCommonData<T = unknown>(id: string, body: { name: string; type: string; parentId?: number }): Promise<T> {
+  return apiPut<T>(`/common/updatedropdown/${id}`, { entityId: Number(id), ...body });
+}
+
+/** DELETE /common/deletedropdown/:id: removes one value from a master list. */
+export function deleteCommonData(id: string): Promise<void> {
+  return apiDelete(`/common/deletedropdown/${id}`);
 }

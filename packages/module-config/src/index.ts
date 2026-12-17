@@ -1,7 +1,6 @@
 import { createElement } from "react";
 import type { ModuleManifest } from "@techraq-platform/platform";
 import { Settings, SlidersHorizontal } from "lucide-react";
-
 /** Config: platform set-up (masters, access, templates, audit). Each settings card opens its own page. */
 export const configModule: ModuleManifest = {
   id: "config",
