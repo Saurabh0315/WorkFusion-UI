@@ -1,0 +1,155 @@
+import { AppAvatar, AppBadge, AppButton, AppGrid, AppGridItem, AppKeyValue, AppPanel, AppStack, AppTagGroup, AppText, FormatDataType, useUiTime } from "@techraq/ui-react";
+import { Flag, TriangleAlert } from "lucide-react";
+import { SprintProgress, milestoneTone, riskKindTone } from "./parts";
+import type { TabProps } from "./tab";
+
+/** Overview: about, the current sprint, upcoming milestones, open risks, key facts and leadership. */
+export function OverviewTab({ project: p, ws, today, goTab }: TabProps) {
+  const time = useUiTime();
+  const day = (d: string) => (d ? time.formatData(FormatDataType.Date, d) : "—");
+  const sprint = ws.sprints.find((s) => s.status === "Active");
+  const upcoming = ws.milestones.filter((m) => m.status !== "Completed").sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+  const openRisks = ws.risks.filter((r) => r.status !== "Closed").slice(0, 3);
+  const leadership = [
+    { role: "Project manager", name: p.manager },
+    { role: "Lead developer", name: p.leadDeveloper },
+    { role: "QA lead", name: p.qaLead },
+  ];
+
+  return (
+    <AppGrid columns={12}>
+      <AppGridItem span={{ base: 12, xl: 8 }}>
+        <AppStack gap="md">
+          <AppPanel title="About" headingLevel={2}>
+            <AppStack gap="md">
+              {p.description ? <AppText>{p.description}</AppText> : <AppText variant="muted">No description yet.</AppText>}
+              {p.objectives ? (
+                <AppStack gap="sm">
+                  <AppText variant="strong">Objectives</AppText>
+                  <AppText>{p.objectives}</AppText>
+                </AppStack>
+              ) : null}
+              {p.tags.length ? <AppTagGroup label="Tags" items={p.tags.map((t) => ({ value: t, label: t }))} /> : null}
+            </AppStack>
+          </AppPanel>
+
+          {sprint ? (
+            <AppPanel
+              title={`Current sprint · ${sprint.name}`}
+              headingLevel={2}
+              headerActions={
+                <AppButton variant="ghost" size="sm" onClick={() => goTab("board")}>
+                  Open board
+                </AppButton>
+              }
+            >
+              <SprintProgress ws={ws} sprintId={sprint.id} today={today} start={day(sprint.start)} end={day(sprint.end)} active />
+            </AppPanel>
+          ) : null}
+
+          <AppPanel
+            title="Upcoming milestones"
+            headingLevel={2}
+            headerActions={
+              <AppButton variant="ghost" size="sm" onClick={() => goTab("milestones")}>
+                All milestones
+              </AppButton>
+            }
+          >
+            {upcoming.length ? (
+              <AppStack gap="md">
+                {upcoming.map((m) => (
+                  <AppStack key={m.id} direction="row" gap="sm" align="center" justify="between">
+                    <AppStack direction="row" gap="sm" align="center">
+                      <Flag aria-hidden="true" />
+                      <div className="flex flex-col leading-tight">
+                        <AppText variant="strong">{m.name}</AppText>
+                        <AppText variant="muted">{day(m.date)}</AppText>
+                      </div>
+                    </AppStack>
+                    <AppBadge tone={milestoneTone[m.status]}>{m.status}</AppBadge>
+                  </AppStack>
+                ))}
+              </AppStack>
+            ) : (
+              <AppText variant="muted">No upcoming milestones.</AppText>
+            )}
+          </AppPanel>
+
+          <AppPanel
+            title="Open risks and blockers"
+            headingLevel={2}
+            headerActions={
+              <AppButton variant="ghost" size="sm" onClick={() => goTab("risks")}>
+                All risks
+              </AppButton>
+            }
+          >
+            {openRisks.length ? (
+              <AppStack gap="md">
+                {openRisks.map((r) => (
+                  <AppStack key={r.id} direction="row" gap="sm" align="center" justify="between">
+                    <AppStack direction="row" gap="sm" align="center">
+                      <TriangleAlert aria-hidden="true" />
+                      <div className="flex flex-col leading-tight">
+                        <AppText variant="strong">
+                          {r.kind}: {r.title}
+                        </AppText>
+                        <AppText variant="muted">
+                          Owner: {r.owner} · raised {r.raised}
+                        </AppText>
+                      </div>
+                    </AppStack>
+                    <AppBadge tone={riskKindTone[r.kind]}>{r.kind}</AppBadge>
+                  </AppStack>
+                ))}
+              </AppStack>
+            ) : (
+              <AppText variant="muted">No open risks or blockers.</AppText>
+            )}
+          </AppPanel>
+        </AppStack>
+      </AppGridItem>
+
+      <AppGridItem span={{ base: 12, xl: 4 }}>
+        <AppStack gap="md">
+          <AppPanel title="Key facts" headingLevel={2}>
+            <AppKeyValue
+              columns="always"
+              labelWidth={110}
+              items={[
+                { label: "Health", value: `${p.health} (checked ${p.healthCheckedAt})` },
+                { label: "Start", value: day(p.startDate) },
+                { label: "Target end", value: day(p.endDate) },
+                { label: "Department", value: p.department },
+                { label: "Budget", value: p.budget || "Set by finance" },
+              ]}
+            />
+          </AppPanel>
+
+          <AppPanel
+            title="Leadership"
+            headingLevel={2}
+            headerActions={
+              <AppButton variant="ghost" size="sm" onClick={() => goTab("team")}>
+                Team ({ws.members.length})
+              </AppButton>
+            }
+          >
+            <AppStack gap="md">
+              {leadership.map((l) => (
+                <AppStack key={l.role} direction="row" gap="sm" align="center">
+                  <AppAvatar name={l.name || "Not assigned"} initials={l.name ? undefined : "—"} size="sm" decorative />
+                  <div className="flex flex-col leading-tight">
+                    <AppText variant="strong">{l.name || "Not assigned"}</AppText>
+                    <AppText variant="muted">{l.role}</AppText>
+                  </div>
+                </AppStack>
+              ))}
+            </AppStack>
+          </AppPanel>
+        </AppStack>
+      </AppGridItem>
+    </AppGrid>
+  );
+}
