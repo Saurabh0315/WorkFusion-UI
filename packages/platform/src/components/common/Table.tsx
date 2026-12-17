@@ -6,7 +6,10 @@ import { useFieldArray, type ArrayPath, type Control, type FieldValues } from "r
 import type { usePagedQuery } from "../../paging";
 import { ConfirmDialog } from "./ConfirmDialog";
 
-type Paged<T> = ReturnType<typeof usePagedQuery<T>>;
+type PagedQuery<T> = ReturnType<typeof usePagedQuery<T>>;
+type Paged<T> = Omit<PagedQuery<T>, "query"> & {
+  query: Pick<PagedQuery<T>["query"], "data" | "error" | "isPending" | "refetch">;
+};
 
 export interface DataTableProps<T> {
   /** The table's id (prefixes its parts' ids and test ids). */
@@ -19,8 +22,8 @@ export interface DataTableProps<T> {
   getRowId: (row: T) => string;
   /** Names a row for assistive technology ("Open LAP-0042"). */
   getRowLabel?: (row: T) => string;
-  /** Shown when the search or filters match no row. */
-  emptyState?: { title: string; description?: string };
+  /** Shown when no rows match; null leaves the table body blank. */
+  emptyState?: { title: string; description?: string } | null;
   /** Row height: "spacious" (52 px, the default here), "comfortable" or "compact". */
   density?: "comfortable" | "compact" | "spacious";
   /** The rows-per-page choices in the pager. */
@@ -48,7 +51,12 @@ export interface RowAction {
   href?: string;
   /** Runs when clicked (use for delete, to open a confirmation). */
   onSelect?: () => void;
+  /** Explains why an action is unavailable. */
+  disabledReason?: string;
 }
+
+/** Every list table lets the user drag a column edge to widen or narrow it, and pick which columns show (a stable object: features cannot change while a table is mounted). */
+const columnFeatures = { columns: tableColumns({ resizing: true }) };
 
 /**
  * The application's list table: a bordered panel with a quiet uppercase header, roomy rows and a
@@ -57,6 +65,8 @@ export interface RowAction {
  *
  *   const paged = usePagedQuery<Asset>("infra-assets", "/infra/assets");
  *   <DataTable id="assets" label="Assets" itemName="assets" columns={columns} paged={paged} getRowId={(a) => a.id} />
+ *
+ * Drag the edge of a column header to widen or narrow that column; the column menu shows or hides columns.
  *
  * The header look comes from the table tokens in apps/shell/src/index.css, so it follows the theme.
  */
@@ -75,7 +85,7 @@ export function DataTable<T>({ id, label, columns, paged, getRowId, getRowLabel,
           cell: ({ row }) => (
             <AppStack direction="row" gap="sm" justify="center">
               {actions(row.original).map((a) => (
-                <AppButton key={a.id} iconOnly size="sm" variant="ghost" ariaLabel={a.label} href={a.href} onClick={a.onSelect}>
+                <AppButton key={a.id} iconOnly size="sm" variant="ghost" ariaLabel={a.label} href={a.href} onClick={a.onSelect} disabledReason={a.disabledReason}>
                   {a.kind === "delete" ? <Trash2 aria-hidden="true" /> : <SquarePen aria-hidden="true" />}
                 </AppButton>
               ))}
@@ -104,10 +114,12 @@ export function DataTable<T>({ id, label, columns, paged, getRowId, getRowLabel,
         loading={query.isPending}
         error={query.error}
         onRetry={() => void query.refetch()}
-        emptyState={emptyState ?? { title: "Nothing to show", description: "Try another search or filter." }}
+        emptyState={emptyState === null ? undefined : emptyState ?? { title: "Nothing to show", description: "Try another search or filter." }}
+        emptyText={emptyState === null ? "" : undefined}
         server={server}
         enablePagination={false}
-        {...(actions ? { features: { columns: tableColumns() }, initialState: { columnPinning: { right: ["actions"] } } } : {})}
+        features={columnFeatures}
+        {...(actions ? { initialState: { columnPinning: { right: ["actions"] } } } : {})}
       />
       {/* The pager is compact: smaller control height and padding than the form fields (tokens set on the wrapper). */}
       {total > 0 ? (

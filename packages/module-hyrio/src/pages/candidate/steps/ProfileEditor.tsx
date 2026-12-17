@@ -1,9 +1,13 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AppAlert, AppButton, AppPageHeader, AppPanel, AppStack, AppStepper, useUiTime } from "@techraq/ui-react";
 import { Check, ChevronLeft, ChevronRight, Download, Eye, Upload } from "lucide-react";
-import { appToast } from "@techraq-platform/platform";
+import { addUpdateCandidate, ApiError, appToast } from "@techraq-platform/platform";
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 import { FormProvider, useForm, type FieldErrors } from "react-hook-form";
+import { toPayload, SubmitStatus, type SubmitStatusId } from "../mapping";
+import { COMMON } from "../options";
+import { useCommonOptions } from "../useCommonOptions";
 import { CertificationsStep } from "./CertificationsStep";
 import { EducationStep } from "./EducationStep";
 import { ProfessionalDetailsStep } from "./ProfessionalDetailsStep";
@@ -42,18 +46,52 @@ export function ProfileEditor({ initial, initialId }: { initial: ProfileForm; in
   const [previewOpen, setPreviewOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
 
-  const saveDraft = async () => {
-    // A draft only needs a name and an email, so work can be saved before the rest is known.
-    if (!(await trigger(["candidateName", "candidateEmail"]))) {
-      setStep(0);
-      appToast.warning("Enter the name and email to save a draft", { id: "draft-needs-contact" });
-      return;
+  const navigate = useNavigate();
+  const entityId = Number(initialId ?? 0) || 0;
+  const [saving, setSaving] = useState(false);
+  const locations = useCommonOptions(COMMON.location).options;
+  const qualifications = useCommonOptions(COMMON.qualification).options;
+  const proficiencyLevels = useCommonOptions(COMMON.proficiency).options;
+
+  /** Sends the profile to addUpdateCandidate: a new candidate has entityId 0, an existing one its own id. */
+  const save = async (values: ProfileForm, status: SubmitStatusId) => {
+    setSaving(true);
+    try {
+      const res = await addUpdateCandidate<{ statusCode?: number; message?: string; result?: unknown } | number | undefined>(await toPayload(values, status, entityId, { locations, qualifications, proficiencyLevels }));
+      const body = typeof res === "object" && res !== null ? res : undefined;
+      if (body?.statusCode !== undefined && body.statusCode !== 200) {
+        appToast.error("The profile was not saved", { id: "profile-save-failed", description: body.message });
+        return;
+      }
+      appToast.success(status === SubmitStatus.Submitted ? (entityId ? "Profile updated" : "Profile submitted") : "Draft saved");
+      if (status === SubmitStatus.Submitted) {
+        navigate(LIST_PATH);
+        return;
+      }
+      const saved = typeof res === "number" ? res : typeof body?.result === "number" ? body.result : entityId;
+      if (!entityId && saved) navigate(`/hyrio/candidates/${saved}/edit`, { replace: true });
+    } catch (error) {
+      appToast.error("The profile was not saved", { id: "profile-save-failed", description: error instanceof ApiError ? (error.detail ?? error.message) : "Try again." });
+    } finally {
+      setSaving(false);
     }
   };
 
-  // Saving is not connected to an endpoint yet: Submit only checks every step.
+  const saveDraft = async () => {
+    // A draft only needs a name, an email and a mobile number, so work can be saved before the rest is known.
+    if (!(await trigger(["candidateName", "candidateEmail", "candidateMobileNumber"]))) {
+      setStep(0);
+      appToast.warning("Enter the name, email and mobile number to save a draft", { id: "draft-needs-contact" });
+      return;
+    }
+    await save(getValues(), SubmitStatus.Draft);
+  };
+
   const submit = handleSubmit(
-    () => setErrorSteps([]),
+    async (values) => {
+      setErrorSteps([]);
+      await save(values, SubmitStatus.Submitted);
+    },
     (errors) => {
       const bad = stepsWithErrors(errors);
       setErrorSteps(bad);
@@ -128,17 +166,18 @@ export function ProfileEditor({ initial, initialId }: { initial: ProfileForm; in
               ) : null}
             </AppStack>
             <AppStack direction="row" gap="sm" align="center" wrap>
-              {step < last ? (
-                <AppButton variant="ghost" endIcon={<ChevronRight aria-hidden="true" />} onClick={() => goTo(step + 1)}>
-                  {steps[step + 1]?.label}
-                </AppButton>
-              ) : null}
-              <AppButton variant="outline" onClick={() => void saveDraft()}>
+              <AppButton variant="outline" loading={saving} onClick={() => void saveDraft()}>
                 Save As Draft
               </AppButton>
-              <AppButton startIcon={<Check aria-hidden="true" />} onClick={() => void submit()}>
-                Submit
-              </AppButton>
+              {step < last ? (
+                <AppButton endIcon={<ChevronRight aria-hidden="true" />} onClick={() => goTo(step + 1)}>
+                  Next: {steps[step + 1]?.label}
+                </AppButton>
+              ) : (
+                <AppButton startIcon={<Check aria-hidden="true" />} loading={saving} onClick={() => void submit()}>
+                  {initialId ? "Update" : "Submit"}
+                </AppButton>
+              )}
             </AppStack>
           </AppStack>
         </AppPanel>

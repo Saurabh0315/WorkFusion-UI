@@ -25,7 +25,7 @@ export class ApiError extends Error {
   readonly correlationId?: string;
 
   constructor(status: number, problem: Record<string, unknown> | null, fallback: string) {
-    super(typeof problem?.title === "string" ? problem.title : fallback);
+    super(typeof problem?.title === "string" ? problem.title : typeof problem?.message === "string" && problem.message ? problem.message : fallback);
     this.name = "ApiError";
     this.status = status;
     if (problem) {

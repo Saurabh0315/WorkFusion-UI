@@ -5,7 +5,7 @@ import { FileClock, FolderTree, KeyRound, Layers, Mail, UserCog } from "lucide-r
 const sections = [
   { title: "Masters", description: "Reference data used across the modules.", href: "/config/masters", icon: <Layers aria-hidden="true" /> },
   { title: "Role Configuration", description: "Roles and the permissions each one holds.", href: "/infra/roles", icon: <KeyRound aria-hidden="true" /> },
-  { title: "User Management", description: "Accounts, their roles and access.", href: "/infra/users", icon: <UserCog aria-hidden="true" /> },
+  { title: "User Management", description: "Employees, their roles and access.", href: "/config/settings/users", icon: <UserCog aria-hidden="true" /> },
   { title: "Audit Logs", description: "Who changed what, and when.", href: "/config/audit-logs", icon: <FileClock aria-hidden="true" /> },
   { title: "Email Templates", description: "The messages the platform sends.", href: "/config/email-templates", icon: <Mail aria-hidden="true" /> },
   { title: "Category Management", description: "Categories for assets, requisitions and more.", href: "/config/categories", icon: <FolderTree aria-hidden="true" /> },
