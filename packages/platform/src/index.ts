@@ -5,6 +5,7 @@ export * from "./paging";
 export * from "./apimodules/hyrio";
 export * from "./apimodules/infra";
 export * from "./apimodules/projm";
+export * from "./apimodules/config";
 export * from "./RequirePermission";
 export * from "./components/formcomponents";
 export * from "./components/uistyles";
