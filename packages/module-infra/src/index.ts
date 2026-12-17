@@ -18,6 +18,7 @@ export const infraModule: ModuleManifest = {
     { index: true, lazy: async () => ({ Component: (await import("./pages/asset/Assetlist")).AssetsPage }) },
     { path: "assets", lazy: async () => ({ Component: (await import("./pages/asset/Assetlist")).AssetsPage }) },
     { path: "assets/new", lazy: async () => ({ Component: (await import("./pages/asset/Addasset")).AddAssetPage }) },
+    { path: "assets/:id/edit", lazy: async () => ({ Component: (await import("./pages/asset/Editasset")).EditAssetPage }) },
     { path: "repairs", lazy: async () => ({ Component: (await import("./pages/RepairHistoryPage")).RepairHistoryPage }) },
     { path: "users", lazy: async () => ({ Component: (await import("./pages/UsersPage")).UsersPage }) },
     { path: "roles", lazy: async () => ({ Component: (await import("./pages/RolesPage")).RolesPage }) },

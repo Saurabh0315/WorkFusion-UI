@@ -10,3 +10,4 @@ export * from "./components/formcomponents";
 export * from "./components/uistyles";
 export * from "./components/common";
 export * from "./store";
+export { getAssetNamePreview } from "./apimodules/infra";
