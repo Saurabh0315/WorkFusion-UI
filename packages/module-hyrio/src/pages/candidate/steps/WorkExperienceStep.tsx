@@ -1,6 +1,6 @@
 import { AppGrid, AppGridItem, AppPanel, AppStack, useUiTime } from "@techraq/ui-react";
 import { fieldColumns, FormDateField, FormNumberField, EditableTable, FormTextField } from "@techraq-platform/platform";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useFormContext, useWatch, type Control } from "react-hook-form";
 import type { ProfileForm } from "../schema";
 import { monthsBetween, yearsFromMonths } from "../utils";
@@ -14,7 +14,12 @@ function YearsCell({ control, index }: { control: Control<ProfileForm>; index: n
   const start = useWatch({ control, name: `experience.workExperiences.${index}.startDate` });
   const end = useWatch({ control, name: `experience.workExperiences.${index}.endDate` });
 
+  // Only when a date changes while this step is open: coming back to the step must not overwrite what the user typed.
+  const seen = useRef(`${start}|${end}`);
   useEffect(() => {
+    const key = `${start}|${end}`;
+    if (seen.current === key) return;
+    seen.current = key;
     const next = start ? yearsFromMonths(monthsBetween(start, end || today())) : null;
     if (getValues(`experience.workExperiences.${index}.yearOfExperience`) !== next) setValue(`experience.workExperiences.${index}.yearOfExperience`, next);
   }, [start, end, index, today, setValue, getValues]);
@@ -31,8 +36,17 @@ export function WorkExperienceStep({ control }: { control: Control<ProfileForm> 
   const rows = useWatch({ control, name: "experience.workExperiences" });
 
   // The total adds up the jobs below, and the current company and designation are those of the latest job.
+  // Only when the jobs change while this step is open: coming back to the step keeps the values already entered.
+  const seen = useRef<string | null>(null);
   useEffect(() => {
     const list = rows ?? [];
+    const key = JSON.stringify(list.map((r) => [r.companyName, r.designation, r.startDate, r.yearOfExperience]));
+    if (seen.current === null) {
+      seen.current = key;
+      return;
+    }
+    if (seen.current === key) return;
+    seen.current = key;
     const total = list.length ? Math.round(list.reduce((sum, r) => sum + (r.yearOfExperience ?? 0), 0) * 100) / 100 : null;
     if (getValues("experience.totalExperience") !== total) setValue("experience.totalExperience", total);
     const latest = list.reduce<(typeof list)[number] | null>((best, r) => (r.startDate && (!best?.startDate || r.startDate > best.startDate) ? r : best), null);
