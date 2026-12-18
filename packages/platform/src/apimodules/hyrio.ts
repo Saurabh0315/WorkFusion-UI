@@ -45,6 +45,10 @@ export function getCandidateDetailsById<T = unknown>(id: string | number): Promi
   return apiGet<T>(`/hyrio/Candidates/${id}`);
 }
 
+export function deleteCandidate(id: string | number): Promise<void> {
+  return apiDelete(`/hyrio/Candidates/${id}`);
+}
+
 /**
  * GET /common/getalldropdowns (CommonDropdownController): the choices of one master list. `type` names the list
  * ("Gender", "Location" ...) and `parentId` narrows it to the children of one parent (the qualifications of an
@@ -113,7 +117,7 @@ export function getJobPostingById<T = unknown>(id: string | number): Promise<T> 
   return apiGet<T>(`/hyrio/JobPosting/${id}`);
 }
 export function addJobPosting<T = unknown>(body: unknown): Promise<T> {
-  return apiPost<T>("/hyrio/JobPosting", body);
+  return apiPost<T>("/hyrio/JobPosting/UpsertJobPost", body);
 }
 export function updateJobPosting<T = unknown>(id: string | number, body: unknown): Promise<T> {
   return apiPut<T>(`/hyrio/JobPosting/${id}`, body);
