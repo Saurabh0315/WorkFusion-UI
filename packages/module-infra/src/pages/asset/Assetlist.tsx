@@ -160,7 +160,7 @@ export function AssetsPage() {
                 ariaLabel={`Delete asset ${row.original.assetNumber}`}
                 loading={
                   deleteAssetMutation.isPending &&
-                  deleteAssetMutation.variables === row.original.id
+                  deleteAssetMutation.variables ===row.original.assetId
                 }
                 onClick={async () => {
                   const ok = await confirm({
@@ -168,7 +168,7 @@ export function AssetsPage() {
                     message: "This action cannot be undone.",
                     confirmLabel: "Delete",
                   });
-                  if (ok) deleteAssetMutation.mutate(row.original.id);
+                  if (ok) deleteAssetMutation.mutate(row.original.assetId);
                 }}
               >
                 <Trash2 aria-hidden="true" />
@@ -258,7 +258,7 @@ export function AssetsPage() {
               loading={query.isLoading}
               error={query.error}
               onRetry={() => void query.refetch()}
-              getRowId={(row) => row.id}
+              getRowId={(row) => row.assetId}
               emptyState={{
                 title: "No assets match",
                 description: "Try another search or filter.",

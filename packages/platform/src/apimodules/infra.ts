@@ -96,7 +96,9 @@ export async function getAllAssets<T = unknown>():
 
 /** POST: search and list assets with pagination, filters and search. */
 export async function getAllAssetsSearched<T = unknown>(
-searchDto: AssetListSearchDTO, signal: AbortSignal): Promise<PagedResult<T>> {
+  searchDto: AssetListSearchDTO,
+  _signal: AbortSignal
+): Promise<PagedResult<T>> {
   const response = await apiPost<AssetPaginationResultDto<T>>(
     "/infra/assets/GetAllAssets",
     searchDto
