@@ -2,14 +2,8 @@
 export interface MasterType {
   type: string;
   singular: string;
-  parentType?: string; // The parent type name if this is a dependent type
+  parentType?: string; // The parent type name if this is a dependent type (from backend API or auto-detected via getParentsByEntityIdAsync)
 }
-
-/** Mapping of child types to their parent types. Add a mapping when creating a parent-child relationship. */
-export const parentChildMapping: Record<string, string> = {
-  "Qualification level": "Education level",
-  "SubCategory": "Category",
-};
 
 /** The lists in the "Select Type" box, in order. Add a line here to manage another list. */
 export const masterTypes: readonly MasterType[] = [
@@ -19,12 +13,12 @@ export const masterTypes: readonly MasterType[] = [
   { type: "Gender", singular: "Gender" },
   { type: "Hiring Source", singular: "Hiring source" },
   { type: "Education level", singular: "Education level" },
-  { type: "Qualification level", singular: "Qualification level", parentType: "Education level" },
+  { type: "Qualification level", singular: "Qualification level" },
   { type: "Skill", singular: "Skill" },
   { type: "Proficiency level", singular: "Proficiency level" },
   { type: "Category", singular: "Category" },
   { type: "Department", singular: "Department" },
-  { type: "SubCategory", singular: "SubCategory", parentType: "Category" },
+  { type: "SubCategory", singular: "SubCategory" },
 ];
 
 /** One value of a master list. */
