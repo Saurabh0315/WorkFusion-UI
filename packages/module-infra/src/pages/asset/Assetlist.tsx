@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Plus, Pencil, Trash2 } from "lucide-react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import {
@@ -7,17 +7,19 @@ import {
   AppPageHeader,
   AppStack,
   AppBadge,
-  AppText,
   AppTable,
   type AppTableColumn,
   AppSearchInput,
   AppSelect,
   useConfirm,
   useUiToast,
+  AppTooltip,
+  AppScrollRegion,
 } from "@techraq/ui-react";
-import { ApiError, returnAssetToStock, useHasPermission, RequirePermission } from "@techraq-platform/platform";
+import { tableColumns } from "@techraq/ui-react/table-features";
+import { ApiError, useHasPermission, RequirePermission } from "@techraq-platform/platform";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { getAllAssetsSearched, type AssetListSearchDTO } from "@techraq-platform/platform";
+import { getAllAssetsSearched, deleteAsset, type AssetListSearchDTO } from "@techraq-platform/platform";
 import type { AssetListItem } from "../../model";
 import { statusMeta, categoryLabel, categories } from "../../model";
 
@@ -62,89 +64,117 @@ export function AssetsPage() {
     setParams(next, { replace: true });
   };
 
-  const returnAsset = useMutation({
-    mutationFn: (asset: AssetListItem) => returnAssetToStock(asset.id),
-    onSuccess: (_, asset) => {
-      toast.success(`${asset.assetNumber} is back in stock`);
+  const deleteAssetMutation = useMutation({
+    mutationFn: (assetId: string) => deleteAsset(assetId),
+    onSuccess: () => {
+      toast.success("Asset deleted successfully");
       void queryClient.invalidateQueries({ queryKey: ["infra-assets"] });
     },
-    onError: (error) => toast.error(error instanceof ApiError && error.detail ? error.detail : "Couldn't return the asset."),
+    onError: (error) =>
+      toast.error(
+        error instanceof ApiError && error.detail
+          ? error.detail
+          : "Couldn't delete the asset."
+      ),
   });
 
   const columns: AppTableColumn<AssetListItem>[] = [
-    { id: "assetNumber", header: "Asset #", accessorKey: "assetNumber" },
-    { 
-      id: "entity", 
-      header: "Entity", 
-      accessorKey: "entity" 
+    { id: "assetNumber", header: "Asset #", accessorKey: "assetNumber", size: 140, minSize: 100 },
+    {
+      id: "entity",
+      header: "Entity",
+      accessorKey: "entity",
+      size: 140,
+      minSize: 100,
     },
-    { 
-      id: "assetCategory", 
-      header: "Asset Category", 
-      enableSorting: false, 
-      cell: ({ row }) => categoryLabel[row.original.assetCategory] 
+    {
+      id: "assetCategory",
+      header: "Asset Category",
+      enableSorting: false,
+      size: 160,
+      minSize: 120,
+      cell: ({ row }) => categoryLabel[row.original.assetCategory],
     },
-    { 
-      id: "subCategory", 
-      header: "Sub Category", 
-      accessorKey: "subCategory" 
+    {
+      id: "subCategory",
+      header: "Sub Category",
+      accessorKey: "subCategory",
+      size: 140,
+      minSize: 100,
     },
-    { 
-      id: "manufacturer", 
-      header: "Manufacture", 
-      accessorKey: "manufacturer" 
+    {
+      id: "manufacturer",
+      header: "Manufacture",
+      accessorKey: "manufacturer",
+      size: 140,
+      minSize: 100,
     },
-    { 
-      id: "dateOfPurchase", 
-      header: "DOP", 
+    {
+      id: "dateOfPurchase",
+      header: "DOP",
       accessorKey: "dateOfPurchase",
-      cell: ({ row }) => new Date(row.original.dateOfPurchase).toLocaleDateString()
+      size: 110,
+      minSize: 90,
+      cell: ({ row }) =>
+        row.original.dateOfPurchase
+          ? new Date(row.original.dateOfPurchase).toLocaleDateString()
+          : "—",
     },
-    // { 
-    //   id: "warranty", 
-    //   header: "Warranty", 
-    //   accessorKey: "warranty",
-    //   cell: ({ row }) => row.original.warranty ? new Date(row.original.warranty).toLocaleDateString() : "—"
-    // },
-    { 
-      id: "status", 
-      header: "Status", 
-      enableSorting: false, 
+    {
+      id: "status",
+      header: "Status",
+      enableSorting: false,
+      size: 120,
+      minSize: 100,
       cell: ({ row }) => (
         <AppBadge tone={statusMeta[row.original.status].tone} dot>
           {statusMeta[row.original.status].label}
         </AppBadge>
-      ) 
+      ),
     },
-    // { 
-    //   id: "aging", 
-    //   header: "Ageing", 
-    //   accessorKey: "aging",
-    //   align: "right",
-    //   cell: ({ row }) => row.original.aging ? `${row.original.aging} days` : "—"
-    // },
+    // Keep this column LAST in the array so it renders at the far right.
     {
       id: "actions",
-      header: "Actions",
+      header: "Action",
       enableSorting: false,
-      hideHeader: true,
+      enableHiding: false,
+      size: 110,
+      minSize: 110,
       cell: ({ row }) =>
-        canWrite && row.original.status === "Assigned" ? (
-          <AppButton
-            size="sm"
-            variant="ghost"
-            loading={returnAsset.isPending && returnAsset.variables?.id === row.original.id}
-            onClick={async () => {
-              const ok = await confirm({ 
-                title: `Return ${row.original.assetNumber} to stock?`, 
-                message: `This asset will no longer be assigned.`, 
-                confirmLabel: "Return" 
-              });
-              if (ok) returnAsset.mutate(row.original);
-            }}
-          >
-            Return
-          </AppButton>
+        canWrite ? (
+          <AppStack direction="row" gap="sm">
+            <AppTooltip content="Edit">
+              <AppButton
+                size="sm"
+                variant="ghost"
+                href={`/infra/assets/${row.original.id}`}
+                ariaLabel={`Edit asset ${row.original.assetNumber}`}
+              >
+                <Pencil aria-hidden="true" />
+              </AppButton>
+            </AppTooltip>
+            <AppTooltip content="Delete">
+              <AppButton
+                size="sm"
+                variant="ghost"
+                ariaLabel={`Delete asset ${row.original.assetNumber}`}
+                loading={
+                  deleteAssetMutation.isPending &&
+                  deleteAssetMutation.variables === row.original.id
+                }
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: `Delete ${row.original.assetNumber}?`,
+                    message: "This action cannot be undone.",
+                    confirmLabel: "Delete",
+                  });
+                  if (ok) deleteAssetMutation.mutate(row.original.id);
+                }}
+              >
+                <Trash2 aria-hidden="true" />
+              </AppButton>
+            </AppTooltip>
+          </AppStack>
         ) : null,
     },
   ];
@@ -154,8 +184,10 @@ export function AssetsPage() {
     page,
     pageSize,
     stale: query.isPlaceholderData,
-    onPageChange: (newPage: number) => updateParams({ page: String(newPage) }),
-    onPageSizeChange: (newPageSize: number) => updateParams({ pageSize: String(newPageSize), page: undefined }),
+    onPageChange: (newPage: number) =>
+      updateParams({ page: String(newPage) }),
+    onPageSizeChange: (newPageSize: number) =>
+      updateParams({ pageSize: String(newPageSize), page: undefined }),
   };
 
   return (
@@ -177,12 +209,19 @@ export function AssetsPage() {
             <AppSearchInput
               label="Search assets"
               value={search}
-              onValueChange={(value: string) => updateParams({ search: value, page: undefined })}
+              onValueChange={(value: string) =>
+                updateParams({ search: value, page: undefined })
+              }
             />
             <AppSelect
               label="Status"
               value={status}
-              onValueChange={(value: string | null) => updateParams({ status: value ?? undefined, page: undefined })}
+              onValueChange={(value: string | null) =>
+                updateParams({
+                  status: value ?? undefined,
+                  page: undefined,
+                })
+              }
               options={[
                 { value: "", label: "All statuses" },
                 { value: "InStock", label: "In stock" },
@@ -194,23 +233,48 @@ export function AssetsPage() {
             <AppSelect
               label="Category"
               value={category}
-              onValueChange={(value: string | null) => updateParams({ category: value ?? undefined, page: undefined })}
+              onValueChange={(value: string | null) =>
+                updateParams({
+                  category: value ?? undefined,
+                  page: undefined,
+                })
+              }
               options={[
                 { value: "", label: "All categories" },
-                ...categories.map((cat) => ({ value: cat, label: categoryLabel[cat] })),
+                ...categories.map((cat) => ({
+                  value: cat,
+                  label: categoryLabel[cat],
+                })),
               ]}
             />
           </AppStack>
-          <AppTable<AssetListItem>
-            id="assets"
-            label="Assets"
-            columns={columns}
-            server={server}
-            data={query.data?.items ?? []}
-            loading={query.isLoading}
-            getRowId={(row) => row.id}
-            emptyState={{ title: "No assets match", description: "Try another search or filter." }}
-          />
+          <AppScrollRegion label="Assets table">
+            <AppTable<AssetListItem>
+              id="assets"
+              label="Assets"
+              columns={columns}
+              server={server}
+              data={query.data?.items ?? []}
+              loading={query.isLoading}
+              error={query.error}
+              onRetry={() => void query.refetch()}
+              getRowId={(row) => row.id}
+              emptyState={{
+                title: "No assets match",
+                description: "Try another search or filter.",
+              }}
+              features={{
+                // `sticky: ["actions"]` was removed: it pinned the column to the LEFT.
+                // To pin it on the RIGHT, copy the exact right-sticky option that the
+                // Candidates page passes to tableColumns(...) and add it here.
+                columns: tableColumns({
+                  resizing: true,
+                }),
+              }}
+              stickyHeader
+              maxHeight={600}
+            />
+          </AppScrollRegion>
         </AppStack>
       </RequirePermission>
     </AppPageContainer>

@@ -97,7 +97,6 @@ export async function getAllAssets<T = unknown>():
 /** POST: search and list assets with pagination, filters and search. */
 export async function getAllAssetsSearched<T = unknown>(
 searchDto: AssetListSearchDTO, signal: AbortSignal): Promise<PagedResult<T>> {
-
   const response = await apiPost<AssetPaginationResultDto<T>>(
     "/infra/assets/GetAllAssets",
     searchDto
@@ -235,6 +234,11 @@ export function deleteAssetImage<T = unknown>(
   id: string
 ): Promise<T> {
   return apiDelete<T>(`/infra/assets/${id}/image`);
+}
+
+/** DELETE: remove an asset. */
+export async function deleteAsset(id: string): Promise<void> {
+  await apiDelete<void>(`/infra/assets/${id}`);
 }
 
 // --------------------------------------------------
