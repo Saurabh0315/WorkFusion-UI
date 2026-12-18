@@ -25,6 +25,8 @@ export const jobPostingSchema = z.object({
   primarySkillIds: z.array(z.string()).min(1, "Choose at least one primary skill."),
   secondarySkillIds: z.array(z.string()),
   jobDescription: z.string().trim().min(10, "Job description: at least 10 characters."),
+  rolesAndResponsibilities: z.string().trim(),
+  projectRequirements: z.string().trim(),
   noticePeriod: whole("Notice period", 0),
   hiringPriorityId: picked("Hiring priority"),
   jobPostWfStatusTypeId: picked("Status"),
@@ -54,6 +56,8 @@ export const emptyJobPosting: JobPostingForm = {
   primarySkillIds: [],
   secondarySkillIds: [],
   jobDescription: "",
+  rolesAndResponsibilities: "",
+  projectRequirements: "",
   noticePeriod: null,
   hiringPriorityId: null,
   jobPostWfStatusTypeId: String(DRAFT_STATUS_ID),
@@ -94,6 +98,35 @@ export function toPayload(form: JobPostingForm, entityId: number, jobCode: strin
   };
 }
 
+/** The body of POST /hyrio/JobPosting/UpsertJobPost: `jobPostingId` 0 adds a job post. */
+export function toApiPayload(form: JobPostingForm, jobPostingId = 0) {
+  return {
+    jobPostingId,
+    jobTitle: form.jobTitle.trim(),
+    clientName: form.clientName.trim(),
+    projectName: form.projectName.trim(),
+    departmentId: num(form.departmentId),
+    numberOfPositions: form.numberOfPositions,
+    jobType: num(form.jobType),
+    locationId: num(form.workLocation),
+    workMode: num(form.workMode),
+    requiredExperience: form.requiredExperience,
+    requiredQualification: form.requiredQualification.trim(),
+    primarySkillIds: form.primarySkillIds.map(Number),
+    secondarySkillIds: form.secondarySkillIds.map(Number),
+    jobDescription: form.jobDescription.trim(),
+    rolesAndResponsibilities: form.rolesAndResponsibilities.trim(),
+    projectRequirements: form.projectRequirements.trim() || " ",
+    noticePeriod: form.noticePeriod,
+    hiringPriorityId: num(form.hiringPriorityId),
+    jobPostWfStatusTypeId: num(form.jobPostWfStatusTypeId) ?? DRAFT_STATUS_ID,
+    targetJoiningDate: form.targetJoiningDate ? `${form.targetJoiningDate}T00:00:00.000Z` : null,
+    recruiter: num(form.recruiter),
+    hiringManager: num(form.hiringManager),
+    isPublic: form.isPublic,
+  };
+}
+
 const id = (v: unknown) => (v === null || v === undefined || v === "" ? null : String(v));
 const ids = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
 
@@ -119,6 +152,8 @@ export function fromDetails(raw: unknown, clone = false): { form: JobPostingForm
       primarySkillIds: ids(d.primarySkillIds),
       secondarySkillIds: ids(d.secondarySkillIds),
       jobDescription: str(d.jobDescription),
+      rolesAndResponsibilities: str(d.rolesAndResponsibilities),
+      projectRequirements: str(d.projectRequirements),
       noticePeriod: numOrNull(d.noticePeriod),
       hiringPriorityId: id(d.hiringPriorityId),
       jobPostWfStatusTypeId: clone ? String(DRAFT_STATUS_ID) : id(d.jobPostWfStatusTypeId),
