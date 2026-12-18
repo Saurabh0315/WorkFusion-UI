@@ -1,85 +1,194 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, Pencil, Trash2 } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router";
 import {
-  AppBadge,
   AppButton,
-  AppGrid,
   AppPageContainer,
   AppPageHeader,
+  AppStack,
+  AppBadge,
+  AppTable,
+  type AppTableColumn,
   AppSearchInput,
   AppSelect,
-  AppStack,
-  AppStatTile,
-  AppText,
-  FormatDataType,
   useConfirm,
   useUiToast,
-  type AppTableColumn,
+  AppTooltip,
+  AppScrollRegion,
 } from "@techraq/ui-react";
-import { ApiError, DataTable, getAssetSummary, returnAssetToStock, RequirePermission, useHasPermission, usePagedQuery } from "@techraq-platform/platform";
-import { Plus } from "lucide-react";
-import { useSearchParams } from "react-router";
-import { categoryLabel, inr, statusMeta, type AssetCategory, type AssetListItem, type AssetStatus, type AssetSummary } from "../../model";
+import { tableColumns } from "@techraq/ui-react/table-features";
+import { ApiError, useHasPermission, RequirePermission } from "@techraq-platform/platform";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { getAllAssetsSearched, deleteAsset, type AssetListSearchDTO } from "@techraq-platform/platform";
+import type { AssetListItem } from "../../model";
+import { statusMeta, categoryLabel, categories } from "../../model";
 
 /** Asset Management: the register, who holds what, and returning an asset to stock. */
 export function AssetsPage() {
   const [params, setParams] = useSearchParams();
-  const status = params.get("status") ?? undefined;
-  const category = params.get("category") ?? undefined;
+  const status = params.get("status") ?? "";
+  const category = params.get("category") ?? "";
+  const page = Number(params.get("page") ?? 1);
+  const pageSize = Number(params.get("pageSize") ?? 10);
+  const search = params.get("search") ?? "";
+
   const canWrite = useHasPermission("infra.assets.write");
   const toast = useUiToast();
   const confirm = useConfirm();
   const queryClient = useQueryClient();
-  const summary = useQuery({ queryKey: ["infra-assets-summary"], queryFn: ({ signal }) => getAssetSummary<AssetSummary>(signal) });
-  const paged = usePagedQuery<AssetListItem>("infra-assets", "/infra/assets", { sort: { id: "tag", desc: false } }, { status, category });
 
-  const { state, update } = paged;
+  const searchDto: AssetListSearchDTO = {
+    pageNumber: page,
+    pageSize,
+    searchText: search,
+    entity: "",
+    assetCategory: category,
+    subCategory: "",
+    manufacturer: "",
+    status,
+    isExport: false,
+  };
 
-  const returnAsset = useMutation({
-    mutationFn: (asset: AssetListItem) => returnAssetToStock(asset.id),
-    onSuccess: (_, asset) => {
-      toast.success(`${asset.tag} is back in stock`);
-      void queryClient.invalidateQueries({ queryKey: ["infra-assets"] });
-      void queryClient.invalidateQueries({ queryKey: ["infra-assets-summary"] });
-    },
-    onError: (error) => toast.error(error instanceof ApiError && error.detail ? error.detail : "Couldn't return the asset."),
+  const query = useQuery({
+    queryKey: ["infra-assets", page, pageSize, search, status, category],
+    queryFn: ({ signal }) => getAllAssetsSearched<AssetListItem>(searchDto, signal),
+    placeholderData: keepPreviousData,
   });
 
-  const setFilter = (name: string, value: string | null) => {
+  const updateParams = (updates: Record<string, string | undefined>) => {
     const next = new URLSearchParams(params);
-    if (value) next.set(name, value);
-    else next.delete(name);
-    next.delete("page");
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    });
     setParams(next, { replace: true });
   };
 
+  const deleteAssetMutation = useMutation({
+    mutationFn: (assetId: string) => deleteAsset(assetId),
+    onSuccess: () => {
+      toast.success("Asset deleted successfully");
+      void queryClient.invalidateQueries({ queryKey: ["infra-assets"] });
+    },
+    onError: (error) =>
+      toast.error(
+        error instanceof ApiError && error.detail
+          ? error.detail
+          : "Couldn't delete the asset."
+      ),
+  });
+
   const columns: AppTableColumn<AssetListItem>[] = [
-    { id: "tag", header: "Tag", accessorKey: "tag" },
-    { id: "name", header: "Asset", accessorKey: "name", minSize: 180, cell: ({ row }) => <AppText variant="strong">{row.original.name}</AppText> },
-    { id: "category", header: "Category", enableSorting: false, cell: ({ row }) => categoryLabel[row.original.category] },
-    { id: "status", header: "Status", enableSorting: false, cell: ({ row }) => <AppBadge tone={statusMeta[row.original.status].tone} dot>{statusMeta[row.original.status].label}</AppBadge> },
-    { id: "assignedTo", header: "Assigned to", accessorKey: "assignedTo" },
-    { id: "purchasedOn", header: "Purchased", accessorKey: "purchasedOn", format: FormatDataType.Date },
-    { id: "cost", header: "Cost", enableSorting: false, align: "right", cell: ({ row }) => inr(row.original.cost) },
+    { id: "assetNumber", header: "Asset #", accessorKey: "assetNumber", size: 140, minSize: 100 },
+    {
+      id: "entity",
+      header: "Entity",
+      accessorKey: "entity",
+      size: 140,
+      minSize: 100,
+    },
+    {
+      id: "assetCategory",
+      header: "Asset Category",
+      enableSorting: false,
+      size: 160,
+      minSize: 120,
+      cell: ({ row }) => categoryLabel[row.original.assetCategory],
+    },
+    {
+      id: "subCategory",
+      header: "Sub Category",
+      accessorKey: "subCategory",
+      size: 140,
+      minSize: 100,
+    },
+    {
+      id: "manufacturer",
+      header: "Manufacture",
+      accessorKey: "manufacturer",
+      size: 140,
+      minSize: 100,
+    },
+    {
+      id: "dateOfPurchase",
+      header: "DOP",
+      accessorKey: "dateOfPurchase",
+      size: 110,
+      minSize: 90,
+      cell: ({ row }) =>
+        row.original.dateOfPurchase
+          ? new Date(row.original.dateOfPurchase).toLocaleDateString()
+          : "—",
+    },
+    {
+      id: "status",
+      header: "Status",
+      enableSorting: false,
+      size: 120,
+      minSize: 100,
+      cell: ({ row }) => (
+        <AppBadge tone={statusMeta[row.original.status].tone} dot>
+          {statusMeta[row.original.status].label}
+        </AppBadge>
+      ),
+    },
+    // Keep this column LAST in the array so it renders at the far right.
     {
       id: "actions",
-      header: "Actions",
+      header: "Action",
       enableSorting: false,
+      enableHiding: false,
+      size: 110,
+      minSize: 110,
       cell: ({ row }) =>
-        canWrite && row.original.status === "Assigned" ? (
-          <AppButton
-            size="sm"
-            variant="ghost"
-            loading={returnAsset.isPending && returnAsset.variables?.id === row.original.id}
-            onClick={async () => {
-              const ok = await confirm({ title: `Return ${row.original.tag} to stock?`, message: `${row.original.assignedTo ?? "The holder"} will no longer have it assigned.`, confirmLabel: "Return" });
-              if (ok) returnAsset.mutate(row.original);
-            }}
-          >
-            Return
-          </AppButton>
+        canWrite ? (
+          <AppStack direction="row" gap="sm">
+            <AppTooltip content="Edit">
+              <AppButton
+                size="sm"
+                variant="ghost"
+                href={`/infra/assets/${row.original.id}`}
+                ariaLabel={`Edit asset ${row.original.assetNumber}`}
+              >
+                <Pencil aria-hidden="true" />
+              </AppButton>
+            </AppTooltip>
+            <AppTooltip content="Delete">
+              <AppButton
+                size="sm"
+                variant="ghost"
+                ariaLabel={`Delete asset ${row.original.assetNumber}`}
+                loading={
+                  deleteAssetMutation.isPending &&
+                  deleteAssetMutation.variables === row.original.id
+                }
+                onClick={async () => {
+                  const ok = await confirm({
+                    title: `Delete ${row.original.assetNumber}?`,
+                    message: "This action cannot be undone.",
+                    confirmLabel: "Delete",
+                  });
+                  if (ok) deleteAssetMutation.mutate(row.original.id);
+                }}
+              >
+                <Trash2 aria-hidden="true" />
+              </AppButton>
+            </AppTooltip>
+          </AppStack>
         ) : null,
     },
   ];
+
+  const server = {
+    totalCount: query.data?.totalCount ?? 0,
+    page,
+    pageSize,
+    stale: query.isPlaceholderData,
+    onPageChange: (newPage: number) =>
+      updateParams({ page: String(newPage) }),
+    onPageSizeChange: (newPageSize: number) =>
+      updateParams({ pageSize: String(newPageSize), page: undefined }),
+  };
 
   return (
     <AppPageContainer width="wide">
@@ -88,7 +197,7 @@ export function AssetsPage() {
         subtitle="Company equipment and licences, and who holds them."
         actions={
           canWrite ? (
-            <AppButton startIcon={<Plus aria-hidden />} href="/infra/assets/new">
+            <AppButton startIcon={<Plus aria-hidden="true" />} href="/infra/assets/new">
               Add asset
             </AppButton>
           ) : null
@@ -96,27 +205,76 @@ export function AssetsPage() {
       />
       <RequirePermission permission="infra.assets.read">
         <AppStack gap="lg">
-          <AppGrid columns={{ base: 1, md: 2, xl: 4 }}>
-            <AppStatTile label="Assets in use" value={summary.data?.total ?? 0} loading={summary.isPending} error={summary.error} onRetry={() => void summary.refetch()} density="compact" />
-            <AppStatTile label="In stock" value={summary.data?.inStock ?? 0} loading={summary.isPending} density="compact" />
-            <AppStatTile label="Assigned" value={summary.data?.assigned ?? 0} loading={summary.isPending} density="compact" />
-            <AppStatTile label="Total value" value={summary.data ? inr(summary.data.totalCost) : "–"} loading={summary.isPending} density="compact" />
-          </AppGrid>
-          <AppStack direction="row" gap="md" align="end" wrap>
-            <AppSearchInput label="Search assets" placeholder="Tag, name or holder" defaultValue={state.search} onSearch={(search) => update({ search, page: 1 })} width="md" />
-            <AppSelect label="Status" width="sm" clearable placeholder="All statuses" value={status ?? null} options={(Object.keys(statusMeta) as AssetStatus[]).map((s) => ({ value: s, label: statusMeta[s].label }))} onValueChange={(v) => setFilter("status", v)} />
-            <AppSelect label="Category" width="sm" clearable placeholder="All categories" value={category ?? null} options={(Object.keys(categoryLabel) as AssetCategory[]).map((c) => ({ value: c, label: categoryLabel[c] }))} onValueChange={(v) => setFilter("category", v)} />
+          <AppStack direction="row" gap="md">
+            <AppSearchInput
+              label="Search assets"
+              value={search}
+              onValueChange={(value: string) =>
+                updateParams({ search: value, page: undefined })
+              }
+            />
+            <AppSelect
+              label="Status"
+              value={status}
+              onValueChange={(value: string | null) =>
+                updateParams({
+                  status: value ?? undefined,
+                  page: undefined,
+                })
+              }
+              options={[
+                { value: "", label: "All statuses" },
+                { value: "InStock", label: "In stock" },
+                { value: "Assigned", label: "Assigned" },
+                { value: "InRepair", label: "In repair" },
+                { value: "Retired", label: "Retired" },
+              ]}
+            />
+            <AppSelect
+              label="Category"
+              value={category}
+              onValueChange={(value: string | null) =>
+                updateParams({
+                  category: value ?? undefined,
+                  page: undefined,
+                })
+              }
+              options={[
+                { value: "", label: "All categories" },
+                ...categories.map((cat) => ({
+                  value: cat,
+                  label: categoryLabel[cat],
+                })),
+              ]}
+            />
           </AppStack>
-          <DataTable<AssetListItem>
-            id="assets"
-            label="Assets"
-            itemName="assets"
-            columns={columns}
-            paged={paged}
-            getRowId={(a) => a.id}
-            getRowLabel={(a) => `${a.tag} ${a.name}`}
-            emptyState={{ title: "No assets match", description: "Try another search or filter." }}
-          />
+          <AppScrollRegion label="Assets table">
+            <AppTable<AssetListItem>
+              id="assets"
+              label="Assets"
+              columns={columns}
+              server={server}
+              data={query.data?.items ?? []}
+              loading={query.isLoading}
+              error={query.error}
+              onRetry={() => void query.refetch()}
+              getRowId={(row) => row.id}
+              emptyState={{
+                title: "No assets match",
+                description: "Try another search or filter.",
+              }}
+              features={{
+                // `sticky: ["actions"]` was removed: it pinned the column to the LEFT.
+                // To pin it on the RIGHT, copy the exact right-sticky option that the
+                // Candidates page passes to tableColumns(...) and add it here.
+                columns: tableColumns({
+                  resizing: true,
+                }),
+              }}
+              stickyHeader
+              maxHeight={600}
+            />
+          </AppScrollRegion>
         </AppStack>
       </RequirePermission>
     </AppPageContainer>

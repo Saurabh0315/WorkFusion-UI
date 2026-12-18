@@ -27,6 +27,46 @@ export interface AssetNamePreviewResult {
 }
 
 // --------------------------------------------------
+// Asset List Search DTO
+// --------------------------------------------------
+
+export interface AssetListSearchDTO {
+  pageNumber: number;
+  pageSize: number;
+  searchText: string;
+  entity: string;
+  assetCategory: string;
+  subCategory: string;
+  manufacturer: string;
+  status: string;
+  isExport: boolean;
+}
+
+export interface AssetPaginationResultDto<T> {
+  assets: T[];
+  totalCount: number;
+  pageNumber: number;
+  pageSize: number;
+}
+export interface AssetListSearchDTO {
+  pageNumber: number;
+  pageSize: number;
+  searchText: string;
+  entity: string;
+  assetCategory: string;
+  subCategory: string;
+  manufacturer: string;
+  status: string;
+  isExport: boolean;
+}
+
+export interface AssetPaginationResultDto<T> {
+  assets: T[];
+  totalCount: number;
+  pageNumber: number;
+  pageSize: number;
+}
+// --------------------------------------------------
 // Asset Management
 // --------------------------------------------------
 
@@ -51,6 +91,22 @@ export async function getAllAssets<T = unknown>():
     totalCount: items.length,
     page: 1,
     pageSize: items.length || 25,
+  };
+}
+
+/** POST: search and list assets with pagination, filters and search. */
+export async function getAllAssetsSearched<T = unknown>(
+searchDto: AssetListSearchDTO, signal: AbortSignal): Promise<PagedResult<T>> {
+  const response = await apiPost<AssetPaginationResultDto<T>>(
+    "/infra/assets/GetAllAssets",
+    searchDto
+  );
+
+  return {
+    items: response.assets ?? [],
+    totalCount: response.totalCount ?? 0,
+    page: response.pageNumber ?? 1,
+    pageSize: response.pageSize ?? 10,
   };
 }
 
@@ -178,6 +234,11 @@ export function deleteAssetImage<T = unknown>(
   id: string
 ): Promise<T> {
   return apiDelete<T>(`/infra/assets/${id}/image`);
+}
+
+/** DELETE: remove an asset. */
+export async function deleteAsset(id: string): Promise<void> {
+  await apiDelete<void>(`/infra/assets/${id}`);
 }
 
 // --------------------------------------------------
