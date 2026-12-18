@@ -4,6 +4,7 @@ import {
   ApiError,
   appToast,
   createRole,
+  getAllModules,
   getAllRolePermissions,
   getAllRoles,
   getRoleDetails,
@@ -20,49 +21,15 @@ import "./RolesPage.css";
 
 const permissionActions = ["View", "Add", "Edit", "Delete", "Export"] as const;
 const dataScopes = ["None", "Own", "All"] as const;
-const frontendModules = [
-  "All Projects",
-  "Resources",
-  "Candidates",
-  "Job Postings",
-  "Interviews",
-  "Employees",
-  "Assets",
-  "Repair History",
-  "Users",
-  "Access Management",
-] as const;
-const apiModuleAliases: Record<string, (typeof frontendModules)[number]> = {
-  "all project": "All Projects",
-  "all projects": "All Projects",
-  resource: "Resources",
-  resources: "Resources",
-  candidate: "Candidates",
-  candidates: "Candidates",
-  "job posting": "Job Postings",
-  "job postings": "Job Postings",
-  interview: "Interviews",
-  interviews: "Interviews",
-  employee: "Employees",
-  employees: "Employees",
-  asset: "Assets",
-  assets: "Assets",
-  "repair history": "Repair History",
-  user: "Users",
-  users: "Users",
-  "access management": "Access Management",
-};
-const apiModuleNames: Record<(typeof frontendModules)[number], string> = {
-  "All Projects": "All Project",
-  Resources: "Resource",
-  Candidates: "Candidate",
-  "Job Postings": "Job Posting",
-  Interviews: "Interview",
-  Employees: "Employee",
-  Assets: "Asset",
-  "Repair History": "Repair History",
-  Users: "User",
-  "Access Management": "Access Management",
+const moduleAliases: Record<string, string> = {
+  "all projects": "all project",
+  resources: "resource",
+  candidates: "candidate",
+  "job postings": "job posting",
+  interviews: "interview",
+  employees: "employee",
+  assets: "asset",
+  users: "user",
 };
 
 interface RoleForm {
@@ -100,8 +67,9 @@ function normalizeScope(scope: string | null): string {
   return dataScopes.find((option) => option.toLowerCase() === scope?.toLowerCase()) ?? "None";
 }
 
-function getFrontendModule(apiModule: string): string {
-  return apiModuleAliases[apiModule.trim().toLowerCase()] ?? apiModule;
+function normalizeModuleName(module: string): string {
+  const normalized = module.trim().toLowerCase().replace(/\s+/g, " ");
+  return moduleAliases[normalized] ?? normalized;
 }
 
 export function RolesPage() {
@@ -123,6 +91,11 @@ export function RolesPage() {
   const roles = useQuery({
     queryKey: ["pm-roles"],
     queryFn: ({ signal }) => getAllRoles(signal),
+    enabled: canRead,
+  });
+  const modules = useQuery({
+    queryKey: ["pm-role-modules"],
+    queryFn: ({ signal }) => getAllModules(signal),
     enabled: canRead,
   });
   const allPermissions = useQuery({
@@ -228,9 +201,14 @@ export function RolesPage() {
 
   const rolesList = roles.data ?? [];
   const rolePermissions = selectedRole.data?.permissions ?? [];
-  const roleLoadError = roles.error ?? allPermissions.error;
-  const moduleNames: readonly string[] = frontendModules;
-  const moduleCount = frontendModules.length;
+  const roleLoadError = roles.error ?? modules.error ?? allPermissions.error;
+  const moduleNames = Array.from(new Set(
+    (modules.data ?? [])
+      .filter((item) => item.page?.trim())
+      .sort((left, right) => left.id - right.id)
+      .map((item) => item.page.trim()),
+  ));
+  const moduleCount = moduleNames.length;
   const filteredModules = moduleNames.filter((module) =>
     module.toLowerCase().includes(search.toLowerCase()),
   );
@@ -243,7 +221,7 @@ export function RolesPage() {
   const visibleModules = filteredModules.slice(permissionFrom - 1, permissionTo);
   const changedAssignedPermissions: PermissionUpdate[] = rolePermissions.flatMap((permission) => {
     const permissionLevel = permissionLevelDraft[permission.id] ?? permission.permissionLevel;
-    const module = getFrontendModule(permission.module).toLowerCase();
+    const module = normalizeModuleName(permission.module);
     const dataScope = scopeDraft[module] ?? permission.dataScope;
     return permissionLevel !== permission.permissionLevel || dataScope !== permission.dataScope
       ? [{
@@ -261,26 +239,26 @@ export function RolesPage() {
     ? []
     : Object.values(unassignedPermissionDraft).map(({ module, action }) => {
         const modulePermissions = rolePermissions.filter(
-          (permission) => getFrontendModule(permission.module).toLowerCase() === module.toLowerCase(),
+          (permission) => normalizeModuleName(permission.module) === normalizeModuleName(module),
         );
         const modulePermission = modulePermissions[0];
         return {
           id: null,
           roleId: selectedRoleId,
-          module: modulePermission?.module ?? apiModuleNames[module as (typeof frontendModules)[number]] ?? module,
+          module: modulePermission?.module ?? module,
           permission: action,
           permissionLevel: 1,
           access: modulePermission?.access ?? 0,
-          dataScope: scopeDraft[module.toLowerCase()] ??
+          dataScope: scopeDraft[normalizeModuleName(module)] ??
             (modulePermission ? normalizeScope(modulePermission.dataScope) : "None"),
         };
       });
   const changedEmptyModuleScopes: PermissionUpdate[] = selectedRoleId === null
     ? []
-    : frontendModules.flatMap((module) => {
-        const dataScope = scopeDraft[module.toLowerCase()];
+    : moduleNames.flatMap((module) => {
+        const dataScope = scopeDraft[normalizeModuleName(module)];
         const hasPermissions = rolePermissions.some(
-          (permission) => getFrontendModule(permission.module).toLowerCase() === module.toLowerCase(),
+          (permission) => normalizeModuleName(permission.module) === normalizeModuleName(module),
         );
         if (!dataScope || dataScope === "None" || hasPermissions) return [];
 
@@ -289,7 +267,7 @@ export function RolesPage() {
           .map((action) => ({
             id: null,
             roleId: selectedRoleId,
-            module: apiModuleNames[module],
+            module,
             permission: action,
             permissionLevel: 0,
             access: 0,
@@ -303,7 +281,7 @@ export function RolesPage() {
   ];
   function matchingPermissions(module: string, action: string): RolePermissionDto[] {
     return rolePermissions.filter((permission) =>
-      getFrontendModule(permission.module).toLowerCase() === module.toLowerCase() &&
+      normalizeModuleName(permission.module) === normalizeModuleName(module) &&
       permission.permission.toLowerCase() === action.toLowerCase(),
     );
   }
@@ -331,12 +309,12 @@ export function RolesPage() {
   }
 
   function scopeForModule(module: string): string {
-    const draftScope = scopeDraft[module.toLowerCase()];
+    const draftScope = scopeDraft[normalizeModuleName(module)];
     if (draftScope) return draftScope;
 
     const scopes = new Set(
       rolePermissions
-        .filter((permission) => getFrontendModule(permission.module).toLowerCase() === module.toLowerCase())
+        .filter((permission) => normalizeModuleName(permission.module) === normalizeModuleName(module))
         .map((permission) => normalizeScope(permission.dataScope)),
     );
     return scopes.size === 0 ? "None" : scopes.size === 1 ? Array.from(scopes)[0] : "Mixed";
@@ -345,7 +323,7 @@ export function RolesPage() {
   function changeScope(module: string, scope: string) {
     if (!canManageRoles) return;
     setScopeDraft((current) => {
-      return { ...current, [module.toLowerCase()]: scope };
+      return { ...current, [normalizeModuleName(module)]: scope };
     });
     setMessage("");
   }
@@ -433,8 +411,8 @@ export function RolesPage() {
 
           {roleLoadError ? (
             <div className="wf-role-confirm" role="alert">
-              <span>{getErrorMessage(roleLoadError, "Couldn't load roles and permissions.")}</span>
-              <button type="button" onClick={() => { void roles.refetch(); void allPermissions.refetch(); }}>Retry</button>
+              <span>{getErrorMessage(roleLoadError, "Couldn't load roles, modules, and permissions.")}</span>
+              <button type="button" onClick={() => { void roles.refetch(); void modules.refetch(); void allPermissions.refetch(); }}>Retry</button>
             </div>
           ) : null}
 
@@ -498,6 +476,7 @@ export function RolesPage() {
                 </span>
               </div>
               {selectedRoleId === null ? <p>Select a role to view its permissions.</p> : null}
+              {modules.isPending ? <p>Loading data modules…</p> : null}
               {selectedRole.isPending ? <p>Loading permissions…</p> : null}
               {selectedRole.error ? (
                 <div className="wf-role-confirm" role="alert">
@@ -556,8 +535,12 @@ export function RolesPage() {
                               </tr>
                             );
                           })}
-                        {filteredModules.length === 0 ? (
-                          <tr><td colSpan={7}>No modules match your search.</td></tr>
+                        {filteredModules.length === 0 && modules.data ? (
+                          <tr>
+                            <td colSpan={7}>
+                              {moduleNames.length === 0 ? "No data modules available." : "No modules match your search."}
+                            </td>
+                          </tr>
                         ) : null}
                       </tbody>
                     </table>

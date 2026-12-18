@@ -17,6 +17,13 @@ export interface RolePermissionDto {
   dataScope: string | null;
 }
 
+export interface PermissionListModuleDto {
+  id: number;
+  module: string;
+  page: string;
+  action: string;
+}
+
 export interface RoleDetailsDto {
   role: RoleDto;
   permissions: RolePermissionDto[];
@@ -54,6 +61,11 @@ export function getUtilization<T = unknown>(signal?: AbortSignal): Promise<T> {
 /** GET /pm/Roles/getAllRoles: every role available to the platform. */
 export function getAllRoles(signal?: AbortSignal): Promise<RoleDto[]> {
   return apiGet<RoleDto[]>("/pm/Roles/getAllRoles", signal);
+}
+
+/** GET /pm/Roles/getAllModules: rows from PermissionList, including each page name. */
+export function getAllModules(signal?: AbortSignal): Promise<PermissionListModuleDto[]> {
+  return apiGet<PermissionListModuleDto[]>("/pm/Roles/getAllModules", signal);
 }
 
 /** GET /pm/Roles/getById/{roleId}: one role and its assigned permissions. */
