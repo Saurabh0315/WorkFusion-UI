@@ -2,7 +2,7 @@ export type AssetStatus = "InStock" | "Assigned" | "InRepair" | "Retired";
 export type AssetCategory = "Laptop" | "Monitor" | "Phone" | "Accessory" | "SoftwareLicense" | "Server";
 
 export interface AssetListItem {
-  id: string;
+ 
   assetId: string;
   assetNumber: string;
   entity: string;

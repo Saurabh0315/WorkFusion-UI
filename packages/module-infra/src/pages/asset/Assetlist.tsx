@@ -147,7 +147,7 @@ export function AssetsPage() {
               <AppButton
                 size="sm"
                 variant="ghost"
-                href={`/infra/assets/${row.original.id}`}
+               href={`/infra/assets/${row.original.assetId}/edit`}
                 ariaLabel={`Edit asset ${row.original.assetNumber}`}
               >
                 <Pencil aria-hidden="true" />
