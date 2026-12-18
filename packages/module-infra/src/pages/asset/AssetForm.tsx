@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
 import { useForm, useFieldArray } from "react-hook-form";
+import { Eye, Trash2 } from "lucide-react";
+import { AppDialog } from "@techraq/ui-react";
 import {
   AppFileInput,
   AppImageViewer,
@@ -130,6 +132,8 @@ export function AssetForm({
 
   const [selectedImage, setSelectedImage] =
     useState<File | null>(null);
+  const [showRemoveImageDialog, setShowRemoveImageDialog] =
+    useState(false);
 
   const [previewUrl, setPreviewUrl] =
     useState<string | null>(null);
@@ -604,7 +608,7 @@ export function AssetForm({
               />
 
               {displayedImage && (
-                <AppStack gap="sm">
+                <AppStack direction="row" gap="sm" align="center">
                   <button
                     type="button"
                     aria-label="Open full-size asset image"
@@ -632,23 +636,54 @@ export function AssetForm({
                     variant="outline"
                     disabled={!canViewImage}
                     onClick={() => setViewerUrl(displayedImage)}
+                    aria-label="View Image"
                   >
-                    View Image
+                    <Eye size={18} />
                   </AppButton>
 
                   <AppButton
                     type="button"
                     variant="outline"
                     disabled={isSubmitting}
-                    onClick={handleRemoveImage}
+                    onClick={() => setShowRemoveImageDialog(true)}
+                    aria-label="Remove Image"
                   >
-                    Remove Image
+                    <Trash2 size={18} />
                   </AppButton>
                 </AppStack>
               )}
 
             </AppStack>
           </AppPanel>
+          <AppDialog
+            open={showRemoveImageDialog}
+            onOpenChange={setShowRemoveImageDialog}
+            title="Remove Image"
+            footer={
+              <AppStack direction="row" gap="sm">
+                <AppButton
+                  type="button"
+                  variant="outline"
+                  onClick={() => setShowRemoveImageDialog(false)}
+                >
+                  Cancel
+                </AppButton>
+
+                <AppButton
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => {
+                    handleRemoveImage();
+                    setShowRemoveImageDialog(false);
+                  }}
+                >
+                  Remove
+                </AppButton>
+              </AppStack>
+            }
+          >
+            <p>Are you sure you want to remove this asset image?</p>
+          </AppDialog>
 
           {/* Warranty Details */}
 
@@ -767,7 +802,7 @@ export function AssetForm({
           open={viewerUrl === displayedImage}
           onOpenChange={(open) => setViewerUrl(open ? displayedImage : null)}
           index={0}
-          onIndexChange={() => {}}
+          onIndexChange={() => { }}
           fit="contain"
           size="xl"
           zoom={true}
