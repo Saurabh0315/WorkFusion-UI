@@ -37,3 +37,15 @@ export function updateCommonData<T = unknown>(id: string, body: { name: string; 
 export function deleteCommonData(id: string): Promise<void> {
   return apiDelete(`/common/deletedropdown/${id}`);
 }
+
+/** GET /common/getparentdropdowns?childType=...: get parent dropdown options for a child type. */
+export function getParentDropdowns<T = unknown>(
+  childType: string,
+  pageNumber?: number,
+  pageSize?: number
+): Promise<T> {
+  let url = `/common/getparentdropdowns?childType=${encodeURIComponent(childType)}`;
+  if (pageNumber !== undefined) url += `&pageNumber=${pageNumber}`;
+  if (pageSize !== undefined) url += `&pageSize=${pageSize}`;
+  return apiGet<T>(url);
+}
