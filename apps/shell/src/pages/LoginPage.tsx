@@ -66,8 +66,81 @@ function Showcase() {
   );
 }
 
-/** The sign-in screen: shown by the shell for every address while the user is signed out (development mode). */
+const entraSchema = z.object({
+  email: z.email("Work email: enter an address like name@company.com."),
+});
+type EntraValues = z.infer<typeof entraSchema>;
+
+/**
+ * Entra mode: one sign-in for every company. The email's domain picks the company (its Microsoft tenant and app);
+ * Microsoft then asks for the password. Errors: an unknown domain shows on the field; a refused WorkFusion access
+ * (inactive, not registered ...) comes back from the API and is shown above the form.
+ */
+function EntraSignIn() {
+  const session = useAuthSession();
+
+  const form = useAppForm<EntraValues>({
+    id: "entra-login",
+    schema: entraSchema,
+    defaultValues: { email: "" },
+    // Redirects to the company's Microsoft sign-in; throws (shown on the form) when the domain is unknown.
+    onSubmit: async ({ email }) => {
+      await session.signIn(email);
+    },
+  });
+
+  return (
+    <AppStack gap="lg">
+      <AppStack gap="sm">
+        <AppHeading level={2} size="display">
+          Welcome back
+        </AppHeading>
+        <AppText variant="muted">Enter your work email. You then sign in with your company's Microsoft account.</AppText>
+      </AppStack>
+
+      {session.error && (
+        <AppAlert tone="error" title="You can't sign in to WorkFusion" live>
+          {session.error}
+        </AppAlert>
+      )}
+
+      <AppForm form={form} layout="vertical" hideActions>
+        <AppFormField size={12}>
+          <AppTextBox {...form.field.text("email")} inputType="email" label="Work email" autoComplete="username" placeholder="name@company.com" required />
+        </AppFormField>
+      </AppForm>
+
+      <AppButton type="submit" form="entra-login" fullWidth startIcon={<Grid2x2 aria-hidden="true" />} loading={form.isSubmitting}>
+        Continue with Microsoft
+      </AppButton>
+
+      <AppAlert tone="info">Access is role-based. Your workspace opens according to the role assigned by IT.</AppAlert>
+    </AppStack>
+  );
+}
+
+/** The sign-in screen: shown by the shell for every address while the user is signed out. */
 export function LoginPage() {
+  const session = useAuthSession();
+
+  if (session.mode === "entra") {
+    return (
+      <div className="grid h-dvh bg-background lg:grid-cols-[5fr_7fr] lg:overflow-hidden">
+        <Showcase />
+        <main className="flex items-center justify-center overflow-y-auto p-8">
+          <div className="w-full max-w-lg">
+            <EntraSignIn />
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  return <DevSignIn />;
+}
+
+/** Development mode: the mock sign-in (no Entra). */
+function DevSignIn() {
   const session = useAuthSession();
 
   const form = useAppForm<Values>({
@@ -76,7 +149,7 @@ export function LoginPage() {
     defaultValues: { email: "", password: "", keepSignedIn: true },
     // Mock sign-in: the API has no credentials endpoint yet. A real call goes here and throws the problem on failure.
     onSubmit: async () => {
-      session.signIn();
+      await session.signIn();
     },
   });
 
@@ -93,7 +166,7 @@ export function LoginPage() {
               <AppText variant="muted">Sign in with your TechRAQ account to continue.</AppText>
             </AppStack>
 
-            <AppButton variant="outline" fullWidth startIcon={<Grid2x2 aria-hidden="true" />} onClick={() => session.signIn()}>
+            <AppButton variant="outline" fullWidth startIcon={<Grid2x2 aria-hidden="true" />} onClick={() => void session.signIn()}>
               Continue with Microsoft 365
             </AppButton>
 

@@ -31,7 +31,7 @@ function Root() {
 }
 
 function routes(signedIn: boolean): RouteObject[] {
-  // Signed out (development mode only): every address shows the login page.
+  // Signed out (development mode, or Entra before / after a refused sign-in): every address shows the login page.
   if (!signedIn) return [{ element: <Root />, children: [{ path: "*", element: <LoginPage /> }] }];
   return [
     {
