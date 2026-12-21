@@ -7,16 +7,19 @@ import {
   AppPageHeader,
   AppStack,
   AppBadge,
-  AppTable,
+
   type AppTableColumn,
   AppSearchInput,
   AppSelect,
   useConfirm,
   useUiToast,
   AppTooltip,
-  AppScrollRegion,
+
 } from "@techraq/ui-react";
-import { tableColumns } from "@techraq/ui-react/table-features";
+import {
+  DataTable,
+  type usePagedQuery,
+} from "@techraq-platform/platform";
 import { ApiError, useHasPermission, RequirePermission } from "@techraq-platform/platform";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getAllAssetsSearched, deleteAsset, type AssetListSearchDTO } from "@techraq-platform/platform";
@@ -93,7 +96,10 @@ export function AssetsPage() {
       enableSorting: false,
       size: 160,
       minSize: 120,
-      cell: ({ row }) => categoryLabel[row.original.assetCategory],
+      cell: ({ row }) =>
+        categoryLabel[row.original.assetCategory] ||
+        row.original.assetCategory ||
+        "—",
     },
     {
       id: "subCategory",
@@ -147,7 +153,7 @@ export function AssetsPage() {
               <AppButton
                 size="sm"
                 variant="ghost"
-                href={`/infra/assets/${row.original.id}`}
+                href={`/infra/assets/${row.original.assetId}/edit`}
                 ariaLabel={`Edit asset ${row.original.assetNumber}`}
               >
                 <Pencil aria-hidden="true" />
@@ -160,7 +166,7 @@ export function AssetsPage() {
                 ariaLabel={`Delete asset ${row.original.assetNumber}`}
                 loading={
                   deleteAssetMutation.isPending &&
-                  deleteAssetMutation.variables === row.original.id
+                  deleteAssetMutation.variables === row.original.assetId
                 }
                 onClick={async () => {
                   const ok = await confirm({
@@ -168,7 +174,7 @@ export function AssetsPage() {
                     message: "This action cannot be undone.",
                     confirmLabel: "Delete",
                   });
-                  if (ok) deleteAssetMutation.mutate(row.original.id);
+                  if (ok) deleteAssetMutation.mutate(row.original.assetId);
                 }}
               >
                 <Trash2 aria-hidden="true" />
@@ -179,17 +185,46 @@ export function AssetsPage() {
     },
   ];
 
-  const server = {
-    totalCount: query.data?.totalCount ?? 0,
-    page,
-    pageSize,
-    stale: query.isPlaceholderData,
-    onPageChange: (newPage: number) =>
-      updateParams({ page: String(newPage) }),
-    onPageSizeChange: (newPageSize: number) =>
-      updateParams({ pageSize: String(newPageSize), page: undefined }),
-  };
+  const totalCount = query.data?.totalCount ?? 0;
 
+  const paged = {
+    state: {
+      page,
+      pageSize,
+      sort: undefined,
+      search,
+    },
+
+    update: (patch: { search?: string }) =>
+      updateParams({
+        search: patch.search ?? search,
+        page: undefined,
+      }),
+
+    query: query as unknown as
+      ReturnType<typeof usePagedQuery<AssetListItem>>["query"],
+
+    server: {
+      totalCount,
+      page,
+      pageSize,
+      sort: undefined,
+      stale: query.isPlaceholderData,
+
+      onPageChange: (newPage: number) =>
+        updateParams({
+          page: String(newPage),
+        }),
+
+      onPageSizeChange: (newPageSize: number) =>
+        updateParams({
+          pageSize: String(newPageSize),
+          page: undefined,
+        }),
+
+      onSortChange: () => { },
+    },
+  };
   return (
     <AppPageContainer width="wide">
       <AppPageHeader
@@ -248,33 +283,23 @@ export function AssetsPage() {
               ]}
             />
           </AppStack>
-          <AppScrollRegion label="Assets table">
-            <AppTable<AssetListItem>
-              id="assets"
-              label="Assets"
-              columns={columns}
-              server={server}
-              data={query.data?.items ?? []}
-              loading={query.isLoading}
-              error={query.error}
-              onRetry={() => void query.refetch()}
-              getRowId={(row) => row.id}
-              emptyState={{
-                title: "No assets match",
-                description: "Try another search or filter.",
-              }}
-              features={{
-                // `sticky: ["actions"]` was removed: it pinned the column to the LEFT.
-                // To pin it on the RIGHT, copy the exact right-sticky option that the
-                // Candidates page passes to tableColumns(...) and add it here.
-                columns: tableColumns({
-                  resizing: true,
-                }),
-              }}
-              stickyHeader
-              maxHeight={600}
-            />
-          </AppScrollRegion>
+          <DataTable<AssetListItem>
+            id="infra-assets"
+            label="Assets"
+            itemName="assets"
+            columns={columns.map((column) => ({
+              ...column,
+              enableSorting: false,
+            }))}
+            paged={paged}
+            getRowId={(row) => row.assetId}
+            getRowLabel={(row) => row.assetNumber}
+            density="comfortable"
+            emptyState={{
+              title: "No assets match",
+              description: "Try another search or filter.",
+            }}
+          />
         </AppStack>
       </RequirePermission>
     </AppPageContainer>
