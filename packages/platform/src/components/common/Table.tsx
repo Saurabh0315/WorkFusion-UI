@@ -39,6 +39,14 @@ export interface DataTableProps<T> {
    * `[{ id: "edit", label: "Edit", kind: "edit", href: ... }, { id: "delete", label: "Delete", kind: "delete", onSelect: ... }]`.
    */
   actions?: (row: T) => RowAction[];
+  /**
+   * Lets the user drag a column edge to resize (default true). Resizable columns keep the exact pixel `size` you give them,
+   * so a wide table scrolls sideways. Pass false for a table that fills the panel: `size` is then only a minimum width and the
+   * columns share the available width. Fixed for the life of the table.
+   */
+  resizable?: boolean;
+  /** Filters or other controls shown inside the card, above the column headers (the card supplies the padding and the divider). */
+  toolbar?: ReactNode;
 }
 
 export interface RowAction {
@@ -57,6 +65,8 @@ export interface RowAction {
 
 /** Every list table lets the user drag a column edge to widen or narrow it, and pick which columns show (a stable object: features cannot change while a table is mounted). */
 const columnFeatures = { columns: tableColumns({ resizing: true }) };
+/** The same without resizing, for tables that fill the panel (a stable object too). */
+const fixedColumnFeatures = { columns: tableColumns({}) };
 
 /**
  * The application's list table: a bordered panel with a quiet uppercase header, roomy rows and a
@@ -70,7 +80,7 @@ const columnFeatures = { columns: tableColumns({ resizing: true }) };
  *
  * The header look comes from the table tokens in apps/shell/src/index.css, so it follows the theme.
  */
-export function DataTable<T>({ id, label, columns, paged, getRowId, getRowLabel, emptyState, density = "spacious", pageSizeOptions = [10, 25, 50], itemName = "results", title, getRowTone, actions }: DataTableProps<T>) {
+export function DataTable<T>({ id, label, columns, paged, getRowId, getRowLabel, emptyState, density = "spacious", pageSizeOptions = [10, 25, 50], itemName = "results", title, getRowTone, actions, resizable = true, toolbar }: DataTableProps<T>) {
   const { query, server } = paged;
   const allColumns: readonly AppTableColumn<T>[] = actions
     ? [
@@ -101,6 +111,7 @@ export function DataTable<T>({ id, label, columns, paged, getRowId, getRowLabel,
 
   return (
     <AppPanel title={title} flush>
+      {toolbar ? <div className="px-4 py-3">{toolbar}</div> : null}
       <AppTable<T>
         id={id}
         label={label}
@@ -118,7 +129,7 @@ export function DataTable<T>({ id, label, columns, paged, getRowId, getRowLabel,
         emptyText={emptyState === null ? "" : undefined}
         server={server}
         enablePagination={false}
-        features={columnFeatures}
+        features={resizable ? columnFeatures : fixedColumnFeatures}
         {...(actions ? { initialState: { columnPinning: { right: ["actions"] } } } : {})}
       />
       {/* The pager is compact: smaller control height and padding than the form fields (tokens set on the wrapper). */}
