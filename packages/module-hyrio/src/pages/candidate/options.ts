@@ -4,7 +4,7 @@ export interface Option {
   label: string;
 }
 
-/** The master lists of the candidate screens: the `type` sent to GET /common/dropdowns (see getCommonData). */
+/** The master lists of the candidate screens: the `type` sent to GET /common/getalldropdowns (see getCommonData). */
 export const COMMON = {
   gender: "Gender",
   location: "Location",

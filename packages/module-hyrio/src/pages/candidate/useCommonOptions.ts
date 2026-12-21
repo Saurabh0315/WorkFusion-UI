@@ -41,7 +41,7 @@ function load(type: string, parentId: number, byName: boolean): Promise<CommonOp
 }
 
 /**
- * The choices of one master list from GET /common/dropdowns, loaded once and shared by every select that asks for the same
+ * The choices of one master list from GET /common/getalldropdowns, loaded once and shared by every select that asks for the same
  * list. `parentId` narrows it to the children of one parent; `byName` makes the stored value the name instead of the id.
  */
 export function useCommonOptions(type: string, parentId = 0, byName = false) {

@@ -45,12 +45,18 @@ export function getCandidateDetailsById<T = unknown>(id: string | number): Promi
   return apiGet<T>(`/hyrio/Candidates/${id}`);
 }
 
+export function deleteCandidate(id: string | number): Promise<void> {
+  return apiDelete(`/hyrio/Candidates/${id}`);
+}
+
 /**
- * GET /common/dropdowns: the choices of one master list. `type` names the list ("Gender", "Location" ...) and
- * `parentId` narrows it to the children of one parent (the qualifications of an education level); 0 means all.
+ * GET /common/getalldropdowns (CommonDropdownController): the choices of one master list. `type` names the list
+ * ("Gender", "Location" ...) and `parentId` narrows it to the children of one parent (the qualifications of an
+ * education level). 0 means all, so parentId is left out: the API would otherwise filter on ParentId == 0.
  */
 export function getCommonData<T = unknown>(type: string, parentId = 0): Promise<T> {
-  return apiGet<T>(`/common/dropdowns?type=${encodeURIComponent(type)}&parentId=${parentId}`);
+  const parent = parentId ? `&parentId=${parentId}` : "";
+  return apiGet<T>(`/common/getalldropdowns?type=${encodeURIComponent(type)}${parent}`);
 }
 
 /** The body of POST /hyrio/JobPosting/GetJobPostingsList (SearchJobPostDto in the API). null = no filter. */
@@ -111,7 +117,7 @@ export function getJobPostingById<T = unknown>(id: string | number): Promise<T> 
   return apiGet<T>(`/hyrio/JobPosting/${id}`);
 }
 export function addJobPosting<T = unknown>(body: unknown): Promise<T> {
-  return apiPost<T>("/hyrio/JobPosting", body);
+  return apiPost<T>("/hyrio/JobPosting/UpsertJobPost", body);
 }
 export function updateJobPosting<T = unknown>(id: string | number, body: unknown): Promise<T> {
   return apiPut<T>(`/hyrio/JobPosting/${id}`, body);
