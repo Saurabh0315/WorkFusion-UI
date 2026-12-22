@@ -22,7 +22,7 @@ import {
   FormSelect,
   FormDateField,
   FormNumberField,
-  getCommonData,
+ getAssetMasterDropdowns,
   getAssetNamePreview,
 } from "@techraq-platform/platform";
 
@@ -35,15 +35,6 @@ import {
 // Types
 // --------------------------------------------------
 
-interface DropdownItem {
-  id: number;
-  name: string;
-}
-
-interface DropdownResponse {
-  result?: DropdownItem[] | null;
-  data?: DropdownItem[] | null;
-}
 
 interface AssetFormProps {
   mode: "add" | "edit";
@@ -69,16 +60,15 @@ function useMasterDropdown(
   enabled = true
 ) {
   return useQuery({
-    queryKey: ["global-master", type, parentId],
+    queryKey: ["infra-master-dropdown", type, parentId],
 
-    queryFn: async () => {
-      const response = await getCommonData<
-        DropdownResponse | DropdownItem[]
-      >(type, parentId);
+    queryFn: async ({ signal }) => {
 
-      const items = Array.isArray(response)
-        ? response
-        : response.result ?? response.data ?? [];
+      const items = await getAssetMasterDropdowns(
+        type,
+        parentId,
+        signal
+      );
 
       return items.map((item) => ({
         value: String(item.id),
@@ -89,7 +79,6 @@ function useMasterDropdown(
     enabled,
   });
 }
-
 // --------------------------------------------------
 // Default form values
 // --------------------------------------------------
