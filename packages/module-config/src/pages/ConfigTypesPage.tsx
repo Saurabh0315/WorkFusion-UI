@@ -39,81 +39,11 @@ export function ConfigTypesPage() {
         }
         console.log("📋 Types array:", types);
         
-        // Step 1: Detect which types are child types
-        // Method: Try calling the backend endpoint - if it returns parents, it's a child type
-        const childTypeDetection = new Map<string, boolean>();
-        
-        for (const t of types) {
-          const typeName = t.name || t.type || t.label || "";
-          try {
-            console.log(`🔎 Checking if "${typeName}" is a child type via backend endpoint...`);
-            
-            // Try to get parents using the backend endpoint
-            // If it returns parents, this is a child type
-            const response = await (async () => {
-              try {
-                const result = await fetch(`/api/common/getparentdropdowns?childType=${encodeURIComponent(typeName)}&pageNumber=1&pageSize=1`);
-                if (!result.ok) return null;
-                return result.json();
-              } catch (err) {
-                console.warn(`Failed to call endpoint for "${typeName}":`, err);
-                return null;
-              }
-            })();
-            
-            // Check for parents in different response formats
-            let parentItems: any[] = [];
-            if (response?.result?.data && Array.isArray(response.result.data)) {
-              parentItems = response.result.data;
-            } else if (response?.data?.data && Array.isArray(response.data.data)) {
-              parentItems = response.data.data;
-            } else if (response?.data?.items && Array.isArray(response.data.items)) {
-              parentItems = response.data.items;
-            }
-            
-            if (response && response.isSuccess && parentItems.length > 0) {
-              console.log(`✅ "${typeName}" IS a child type (has ${parentItems.length} parent option(s))`);
-              childTypeDetection.set(typeName, true);
-            } else {
-              // Fallback: Check if first item has parentId > 0
-              const itemsResponse = await getAllCommonData(typeName, 1, 1);
-              const itemsArray = Array.isArray(itemsResponse) ? itemsResponse : (itemsResponse as any)?.items || [];
-              
-              if (itemsArray.length > 0) {
-                const firstItem = itemsArray[0];
-                const parentId = (firstItem as any).parentId || (firstItem as any).parent_id;
-                
-                if (parentId && Number(parentId) > 0) {
-                  console.log(`✅ "${typeName}" IS a child type (has parentId: ${parentId})`);
-                  childTypeDetection.set(typeName, true);
-                } else {
-                  console.log(`❌ "${typeName}" is NOT a child type (no parentId in items)`);
-                  childTypeDetection.set(typeName, false);
-                }
-              } else {
-                console.log(`⚠️ "${typeName}" has no items`);
-                childTypeDetection.set(typeName, false);
-              }
-            }
-          } catch (err) {
-            console.warn(`⚠️ Error checking "${typeName}":`, err);
-            childTypeDetection.set(typeName, false);
-          }
-        }
-        
-        console.log("🗺️ Child Type Detection Map:", Object.fromEntries(childTypeDetection));
-        
-        // Step 2: Map types with parentType from API response or auto-detected
+        // Map types; the parent dropdown is loaded by the Add dialog when it opens, not here.
         const mappedTypes: MasterType[] = types.map((t: any) => {
           const typeName = t.name || t.type || t.label || "";
           // Use parentType from API response first
-          let parentType = t.parentType || t.parent_type || t.parentTypeName;
-          
-          // If not provided by backend but this is a child type, set parentType to trigger dropdown
-          if (!parentType && childTypeDetection.get(typeName)) {
-            parentType = "dynamic"; // Special marker to show parent dropdown
-            console.log(`💡 "${typeName}" marked as child type (will use dynamic parent detection)`);
-          }
+          const parentType = t.parentType || t.parent_type || t.parentTypeName;
           
           console.log(`✨ Type "${typeName}" → parentType = ${parentType || "(none)"}`);
           
