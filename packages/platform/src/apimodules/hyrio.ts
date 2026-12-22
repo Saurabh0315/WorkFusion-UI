@@ -49,6 +49,11 @@ export function deleteCandidate(id: string | number): Promise<void> {
   return apiDelete(`/hyrio/Candidates/${id}`);
 }
 
+
+export function getMatchingCandidates<T = unknown>(body: unknown): Promise<T[]> {
+  return apiPost<T[]>(`/hyrio/Candidates/GetMatchingCandidates`, body);
+}
+
 /**
  * GET /common/getalldropdowns (CommonDropdownController): the choices of one master list. `type` names the list
  * ("Gender", "Location" ...) and `parentId` narrows it to the children of one parent (the qualifications of an
@@ -113,6 +118,8 @@ export async function getJobPostingsList<T = unknown>(search: SearchJobPostingDt
 
 // ---- Job posting: one record, its lookups and its actions. The paths are the old Hyrio ones moved under /hyrio/JobPosting; confirm them with the API. ----
 
+
+
 export function getJobPostingById<T = unknown>(id: string | number): Promise<T> {
   return apiGet<T>(`/hyrio/JobPosting/${id}`);
 }
@@ -122,6 +129,10 @@ export function addJobPosting<T = unknown>(body: unknown): Promise<T> {
 export function updateJobPosting<T = unknown>(id: string | number, body: unknown): Promise<T> {
   return apiPut<T>(`/hyrio/JobPosting/${id}`, body);
 }
+export function getActiveUsers<T = unknown>(): Promise<T[]> {
+  return apiGet<T[]>("/hyrio/Employees/GetActiveEmployees");
+}
+
 export function deleteJobPosting(id: string | number): Promise<void> {
   return apiDelete(`/hyrio/JobPosting/${id}`);
 }
@@ -147,3 +158,5 @@ export type JobPostingLookup = keyof typeof jobPostingLookups;
 export function getJobPostingLookup<T = unknown>(lookup: JobPostingLookup): Promise<T> {
   return apiGet<T>(jobPostingLookups[lookup]);
 }
+
+
