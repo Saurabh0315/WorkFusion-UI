@@ -4,7 +4,8 @@ import { ArrowLeft, CalendarClock, CircleCheck, Filter, MessageSquare, Send } fr
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router";
 import type { JobPostingListItem } from "../../../model";
-import { inviteTone, inviteTooltip, jobStatusTone, qualificationOptions, readMatchingPage, type MatchingCandidate } from "./matchingData";
+import { inviteTone, inviteTooltip, jobStatusTone, readMatchingPage, type MatchingCandidate } from "./matchingData";
+import { useQualifications } from "./useQualifications";
 import { activeMatchingFilterCount, emptyMatchingFilters, MatchingFilters, type MatchingFilterValues } from "./MatchingFilters";
 
 const Detail = ({ label, value }: { label: string; value?: string | number | null }) =>
@@ -30,6 +31,7 @@ export function MatchingCandidatesPage() {
   const [pending, setPending] = useState<number[]>([]);
   const [chooseOpen, setChooseOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [ready, setReady] = useState(false);
   const [reload, setReload] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -37,21 +39,13 @@ export function MatchingCandidatesPage() {
   const load = useCallback(async () => {
     setError(null);
     setJob(null);
+    setReady(false);
     try {
       const raw = await getJobPostingById(id ?? "");
       const outer = raw as { result?: unknown } | null;
       const detail = (outer && typeof outer === "object" && "result" in outer && outer.result ? outer.result : raw) as JobPostingListItem | null;
       if (!detail) throw new Error("This job post was not found.");
       setJob(detail);
-      // The filters start from what the job asks for; Reset clears them all.
-      setFilters({
-        search: "",
-        skillIds: (detail.primarySkillIds ?? []).map(String),
-        qualification: detail.requiredQualification || null,
-        experience: detail.requiredExperience ?? null,
-        noticePeriod: detail.noticePeriod ?? null,
-      });
-      setPage(1);
     } catch (err) {
       setError(err);
     }
@@ -61,9 +55,28 @@ export function MatchingCandidatesPage() {
     void load();
   }, [load]);
 
+  // The qualification list gives the ids the API wants; the job only holds the name, so it is matched to an id here.
+  const { options: qualificationChoices, loading: qualificationsLoading } = useQualifications();
+
+  // The filters start from what the job asks for; Reset clears them all. The first request waits until they are set.
+  useEffect(() => {
+    if (!job || qualificationsLoading || ready) return;
+    const plain = (t: string) => t.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const wanted = plain(job.requiredQualification ?? "");
+    setFilters({
+      search: "",
+      skillIds: (job.primarySkillIds ?? []).map(String),
+      qualification: (wanted && qualificationChoices.find((o) => plain(o.label) === wanted)?.value) || null,
+      experience: job.requiredExperience ?? null,
+      noticePeriod: job.noticePeriod ?? null,
+    });
+    setPage(1);
+    setReady(true);
+  }, [job, qualificationsLoading, qualificationChoices, ready]);
+
   // Everything the filters hold goes to the API; Reset sends them all empty, which asks for the unfiltered list.
   useEffect(() => {
-    if (!job) return;
+    if (!job || !ready) return;
     let current = true;
     // The whole object is always sent: a filter that is not set goes as empty (text "", list [], number null).
     const body = {
@@ -74,7 +87,7 @@ export function MatchingCandidatesPage() {
       globalsearchtext: filters.search.trim(),
       experienceFrom: filters.experience,
       experienceTo: null,
-      qualification: filters.qualification ? [Number.isNaN(Number(filters.qualification)) ? filters.qualification : Number(filters.qualification)] : [],
+      qualification: filters.qualification ? [Number(filters.qualification)] : [],
       location: "",
       noticePeriod: filters.noticePeriod,
       currentCompany: "",
@@ -95,10 +108,8 @@ export function MatchingCandidatesPage() {
     return () => {
       current = false;
     };
-  }, [job, id, filters, page, pageSize, reload]);
+  }, [job, ready, id, filters, page, pageSize, reload]);
 
-  // The job's own qualification is always a choice, even when it is not one of the usual four.
-  const qualificationChoices = filters.qualification && !qualificationOptions.some((o) => o.value === filters.qualification) ? [{ value: filters.qualification, label: filters.qualification }, ...qualificationOptions] : qualificationOptions;
   const pageRows = candidates;
   const pageIds = pageRows.map((r) => r.candidateId);
   const allSelected = pageIds.length > 0 && pageIds.every((i) => selected.includes(i));

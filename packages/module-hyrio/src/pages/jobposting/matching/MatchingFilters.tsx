@@ -2,7 +2,6 @@ import { AppButton, AppDialog, AppGrid, AppGridItem } from "@techraq/ui-react";
 import { fieldColumns, FormMultiSelect, FormNumberField, FormSelect, FormTextField } from "@techraq-platform/platform";
 import { useForm } from "react-hook-form";
 import { useLookup } from "../useLookup";
-import { qualificationOptions as defaultQualifications } from "./matchingData";
 
 export interface MatchingFilterValues {
   search: string;
@@ -17,7 +16,7 @@ export const emptyMatchingFilters: MatchingFilterValues = { search: "", skillIds
 export const activeMatchingFilterCount = (v: MatchingFilterValues) => [v.search.trim(), v.skillIds.length, v.qualification, v.experience, v.noticePeriod].filter((x) => x !== "" && x !== 0 && x !== null).length;
 
 /** The filters of "View suitable candidates", in a pop-up like the other lists. */
-export function MatchingFilters({ open, onOpenChange, values, onApply, qualificationOptions = defaultQualifications }: { qualificationOptions?: { value: string; label: string }[]; open: boolean; onOpenChange: (open: boolean) => void; values: MatchingFilterValues; onApply: (values: MatchingFilterValues) => void }) {
+export function MatchingFilters({ open, onOpenChange, values, onApply, qualificationOptions }: { qualificationOptions: { value: string; label: string }[]; open: boolean; onOpenChange: (open: boolean) => void; values: MatchingFilterValues; onApply: (values: MatchingFilterValues) => void }) {
   const skills = useLookup("primarySkill").options;
   const { control, handleSubmit, reset } = useForm<MatchingFilterValues>({ values });
 

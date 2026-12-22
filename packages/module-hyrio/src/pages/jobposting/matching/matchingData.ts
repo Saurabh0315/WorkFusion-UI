@@ -14,8 +14,6 @@ export interface MatchingCandidate {
   hasInterview: boolean;
 }
 
-export const qualificationOptions = ["B.Tech", "M.Tech", "B.Sc", "MCA"].map((q) => ({ value: q, label: q }));
-
 export const inviteTone = { "Not Sent": "mute", Shortlisted: "info", "Invitation Sent": "ok", Resent: "warn" } as const;
 export const inviteTooltip: Record<InviteStatus, string> = {
   "Not Sent": "No job invitation has been sent to this candidate yet",
