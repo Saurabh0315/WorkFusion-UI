@@ -39,6 +39,15 @@ export interface AssetListSearchDTO {
   subCategory: string;
   manufacturer: string;
   status: string;
+
+  // New search filters
+  categoryId?: number | null;
+  subCategoryId?: number | null;
+  employeeId?: string | null;
+  serviceTag?: string | null;
+  fromDate?: string | null;
+  toDate?: string | null;
+
   isExport: boolean;
 }
 
@@ -48,24 +57,84 @@ export interface AssetPaginationResultDto<T> {
   pageNumber: number;
   pageSize: number;
 }
-export interface AssetListSearchDTO {
-  pageNumber: number;
-  pageSize: number;
-  searchText: string;
-  entity: string;
-  assetCategory: string;
-  subCategory: string;
-  manufacturer: string;
-  status: string;
-  isExport: boolean;
+
+// --------------------------------------------------
+// Asset Master Dropdowns
+// --------------------------------------------------
+
+export interface AssetMasterDropdownItem {
+  id: number;
+  name: string;
 }
 
-export interface AssetPaginationResultDto<T> {
-  assets: T[];
+interface AssetMasterDropdownPage {
+  data: AssetMasterDropdownItem[];
   totalCount: number;
   pageNumber: number;
   pageSize: number;
+  totalPages: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
 }
+
+/** GET: retrieve all pages of asset master dropdown values. */
+export async function getAssetMasterDropdowns(
+  type: string,
+  parentId = 0,
+  signal?: AbortSignal
+): Promise<AssetMasterDropdownItem[]> {
+
+  const items: AssetMasterDropdownItem[] = [];
+
+  const pageSize = 100;
+
+  for (let pageNumber = 1; ; pageNumber++) {
+
+    const params = new URLSearchParams({
+      type,
+      pageNumber: String(pageNumber),
+      pageSize: String(pageSize),
+    });
+
+    // Include parentId only for dependent dropdowns
+    if (parentId > 0) {
+      params.set("parentId", String(parentId));
+    }
+
+    const response = await apiGet<
+      AssetCommandResult<AssetMasterDropdownPage>
+    >(
+      `/common/getalldropdowns?${params.toString()}`,
+      signal
+    );
+
+    if (!response.isSuccess || !response.result) {
+      throw new Error(
+        response.message || "Failed to load dropdown values."
+      );
+    }
+
+    const page = response.result;
+
+    if (!Array.isArray(page.data)) {
+      throw new Error("Invalid dropdown response.");
+    }
+
+    // Collect records from the current page
+    items.push(...page.data);
+
+    // Stop when all pages have been retrieved
+    if (
+      !page.hasNextPage ||
+      pageNumber >= page.totalPages
+    ) {
+      break;
+    }
+  }
+
+  return items;
+}
+
 // --------------------------------------------------
 // Asset Management
 // --------------------------------------------------
@@ -94,11 +163,12 @@ export async function getAllAssets<T = unknown>():
   };
 }
 
-/** POST: search and list assets with pagination, filters and search. */
+/** POST: search and list assets with pagination. */
 export async function getAllAssetsSearched<T = unknown>(
   searchDto: AssetListSearchDTO,
   _signal: AbortSignal
 ): Promise<PagedResult<T>> {
+
   const response = await apiPost<AssetPaginationResultDto<T>>(
     "/infra/assets/GetAllAssets",
     searchDto
@@ -112,10 +182,32 @@ export async function getAllAssetsSearched<T = unknown>(
   };
 }
 
+// --------------------------------------------------
+// Export Assets
+// --------------------------------------------------
+
+/** POST: export filtered assets to Excel. */
+export function exportAssets(
+  searchDto: AssetListSearchDTO
+): Promise<Blob> {
+
+  return apiPost<Blob>(
+    "/infra/assets/ExportAssets",
+    {
+      ...searchDto,
+      isExport: true,
+    },
+    {
+      responseType: "blob",
+    }
+  );
+}
+
 /** POST: create a new asset. */
 export function createAsset<T = unknown>(
   body: unknown
 ): Promise<T> {
+
   return apiPost<T>("/infra/assets", body);
 }
 
@@ -174,6 +266,7 @@ export function updateAsset<T = unknown>(
   id: string,
   body: unknown
 ): Promise<T> {
+
   return apiPut<T>(`/infra/assets/${id}`, body);
 }
 
@@ -181,6 +274,7 @@ export function updateAsset<T = unknown>(
 export function getAssetSummary<T = unknown>(
   signal?: AbortSignal
 ): Promise<T> {
+
   return apiGet<T>("/infra/assets/summary", signal);
 }
 
@@ -188,7 +282,11 @@ export function getAssetSummary<T = unknown>(
 export function returnAssetToStock(
   id: string
 ): Promise<void> {
-  return apiPost<void>(`/infra/assets/${id}/return`, {});
+
+  return apiPost<void>(
+    `/infra/assets/${id}/return`,
+    {}
+  );
 }
 
 // --------------------------------------------------
@@ -235,11 +333,15 @@ export function getAssetImage(
 export function deleteAssetImage<T = unknown>(
   id: string
 ): Promise<T> {
+
   return apiDelete<T>(`/infra/assets/${id}/image`);
 }
 
 /** DELETE: remove an asset. */
-export async function deleteAsset(id: string): Promise<void> {
+export async function deleteAsset(
+  id: string
+): Promise<void> {
+
   await apiDelete<void>(`/infra/assets/${id}`);
 }
 
@@ -251,5 +353,38 @@ export async function deleteAsset(id: string): Promise<void> {
 export function getRoles<T = unknown>(
   signal?: AbortSignal
 ): Promise<T> {
+
   return apiGet<T>("/infra/roles", signal);
+}
+
+// --------------------------------------------------
+// Employee Lookup for Asset Management
+// --------------------------------------------------
+
+export interface EmployeeLookupItem {
+  id: string;
+  employeeId: string;
+  name: string;
+  isActive: boolean;
+}
+
+export async function getEmployeesForAssetFilter():
+  Promise<EmployeeLookupItem[]> {
+
+  const response = await apiGet<{
+    isSuccess: boolean;
+    message: string;
+    result: {
+      employees: EmployeeLookupItem[];
+      totalCount: number;
+    };
+  }>("/hyrio/Employees/GetAllEmployees");
+
+  if (!response.isSuccess) {
+    throw new Error(
+      response.message || "Unable to retrieve employees."
+    );
+  }
+
+  return response.result?.employees ?? [];
 }
