@@ -30,9 +30,9 @@ const setFiltersOnly = (request: CandidateSearchRequest) =>
  * { statusCode, result: { items, totalCount, pageNumber, pageSize } }; this returns it as a PagedResult.
  */
 export async function getCandidateslist<T = unknown>(request: CandidateSearchRequest): Promise<PagedResult<T>> {
-  const res = await apiPost<{ result?: { items?: T[]; totalCount?: number; pageNumber?: number; pageSize?: number } | null }>("/hyrio/Candidates/GetAllCandidates", setFiltersOnly(request));
+  const res:any = await apiPost<{ result?: { items?: T[]; totalCount?: number; pageNumber?: number; pageSize?: number } | null }>("/hyrio/Candidates/GetAllCandidates", setFiltersOnly(request));
   const page = res?.result;
-  return { items: page?.items ?? [], totalCount: page?.totalCount ?? 0, page: page?.pageNumber ?? request.pageNumber, pageSize: page?.pageSize ?? request.pageSize };
+  return { items: page?.data ?? [], totalCount: page?.totalCount ?? 0, page: page?.pageNumber ?? request.pageNumber, pageSize: page?.pageSize ?? request.pageSize };
 }
 
 /** POST /hyrio/Candidates/AddCandidate: adds a candidate (`entityId` 0) or updates one (its `entityId`). */
