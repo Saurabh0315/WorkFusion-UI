@@ -5,7 +5,6 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
-import { saveStaticJobPosting, USE_STATIC_JOB_DATA } from "./staticData";
 import { jobPostingSchema, toApiPayload, toPayload, type JobPostingForm } from "./schema";
 import { useLookup } from "./useLookup";
 
@@ -35,14 +34,9 @@ export function JobPostingEditor({ initial, initialId, jobCode }: { initial: Job
       setSaving(true);
       try {
         const entityId = Number(initialId ?? 0) || 0;
-        // Adding always goes to the API; editing still uses the static data while USE_STATIC_JOB_DATA is on.
-        const useStatic = USE_STATIC_JOB_DATA && Boolean(initialId);
-        if (useStatic) saveStaticJobPosting(values, entityId, jobCode ?? null);
-        const res = useStatic
-          ? undefined
-          : initialId
-            ? await updateJobPosting<{ statusCode?: number; message?: string }>(initialId, toPayload(values, entityId, jobCode ?? null))
-            : await addJobPosting<{ statusCode?: number; message?: string }>(toApiPayload(values));
+        const res = initialId
+          ? await updateJobPosting<{ statusCode?: number; message?: string }>(initialId, toPayload(values, entityId, jobCode ?? null))
+          : await addJobPosting<{ statusCode?: number; message?: string }>(toApiPayload(values));
         if (res && typeof res === "object" && res.statusCode !== undefined && res.statusCode !== 200) {
           appToast.error("The job post was not saved", { id: "job-save-failed", description: res.message });
           return;

@@ -212,7 +212,7 @@ export function AssetsPage() {
   const subCategories = useMasterDropdown(
     "SubCategory",
     Number(selectedCategory) || 0,
-    canRead && Boolean(selectedCategory)
+    canRead
   );
   const employees = useQuery({
     queryKey: ["asset-employee-options"],
@@ -442,7 +442,7 @@ export function AssetsPage() {
       cell: ({ row }) =>
         categoryLabel[row.original.assetCategory] ||
         row.original.assetCategory ||
-        "—",
+        "â€”",
     },
     {
       id: "subCategory",
@@ -470,7 +470,7 @@ export function AssetsPage() {
           ? new Date(
             row.original.dateOfPurchase
           ).toLocaleDateString("en-IN")
-          : "—",
+          : "â€”",
     },
     {
       id: "status",
@@ -689,15 +689,15 @@ export function AssetsPage() {
                 <AppGridItem span={3}>
                   <AppSelect
                     label="Category"
-                    value={selectedCategory}
+                    value={selectedCategory || "all"}
                     onValueChange={(value) => {
-                      setValue("categoryId", value ?? "");
+                      setValue("categoryId", value === "all" ? "" : value ?? "");
 
                       setValue("subCategoryId", "");
                     }}
                     options={[
                       {
-                        value: "",
+                        value: "all",
                         label: "All categories",
                       },
                       ...(categories.data ?? []),
@@ -709,14 +709,14 @@ export function AssetsPage() {
                 <AppGridItem span={3}>
                   <AppSelect
                     label="Sub Category"
-                    value={watch("subCategoryId")}
-                    disabled={!selectedCategory}
+                    value={watch("subCategoryId") || "all"}
+                    disabled={subCategories.isLoading}
                     onValueChange={(value) =>
-                      setValue("subCategoryId", value ?? "")
+                      setValue("subCategoryId", value === "all" ? "" : value ?? "")
                     }
                     options={[
                       {
-                        value: "",
+                        value: "all",
                         label: "All subcategories",
                       },
                       ...(subCategories.data ?? []),

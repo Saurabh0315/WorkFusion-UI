@@ -96,7 +96,7 @@ export function CandidatesPage() {
   const query = useQuery({
     queryKey: ["hyrio-candidates", page, pageSize, filters],
     queryFn: async () => {
-      const result = await getCandidateslist<CandidateApiRow>({
+      const result:any = await getCandidateslist<CandidateApiRow>({
         pageNumber: page,
         pageSize :pageSize,
         globalsearchtext: filters.search.trim(),
