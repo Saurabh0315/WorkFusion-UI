@@ -1,7 +1,6 @@
 import { createElement } from "react";
 import type { ModuleManifest } from "@techraq-platform/platform";
 import { Settings, SlidersHorizontal } from "lucide-react";
-
 /** Config: platform set-up (masters, access, templates, audit). Each settings card opens its own page. */
 export const configModule: ModuleManifest = {
   id: "config",
@@ -14,9 +13,9 @@ export const configModule: ModuleManifest = {
   routes: [
     { index: true, lazy: async () => ({ Component: (await import("./pages/SettingsPage")).SettingsPage }) },
     { path: "settings", lazy: async () => ({ Component: (await import("./pages/SettingsPage")).SettingsPage }) },
+    { path: "masters", lazy: async () => ({ Component: (await import("./pages/ConfigTypesPage")).ConfigTypesPage }) },
     { path: "settings/users", lazy: async () => ({ Component: (await import("./pages/EmployeesPage")).EmployeesPage }) },
     ...[
-      { path: "masters", title: "Masters" },
       { path: "audit-logs", title: "Audit Logs" },
       { path: "email-templates", title: "Email Templates" },
       { path: "categories", title: "Category Management" },

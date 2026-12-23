@@ -1,5 +1,6 @@
+
 import type { ModuleManifest } from "@techraq-platform/platform";
-import { History, Laptop, Server, UserCog } from "lucide-react";
+import { History, Laptop, Server } from "lucide-react";
 
 /** Infra: Access Management (users, roles for every module) and Asset Management. API: /api/infra. */
 export const infraModule: ModuleManifest = {
@@ -12,12 +13,12 @@ export const infraModule: ModuleManifest = {
   nav: [
     { id: "infra-assets", label: "Assets", path: "assets", icon: Laptop, requires: "infra.assets.read" },
     { id: "infra-repairs", label: "Repair history", path: "repairs", icon: History, requires: "infra.repairs.read" },
-    { id: "infra-users", label: "Users", path: "users", icon: UserCog, requires: "infra.users.read" },
   ],
   routes: [
     { index: true, lazy: async () => ({ Component: (await import("./pages/asset/Assetlist")).AssetsPage }) },
     { path: "assets", lazy: async () => ({ Component: (await import("./pages/asset/Assetlist")).AssetsPage }) },
     { path: "assets/new", lazy: async () => ({ Component: (await import("./pages/asset/Addasset")).AddAssetPage }) },
+    { path: "assets/:id/edit", lazy: async () => ({ Component: (await import("./pages/asset/Editasset")).EditAssetPage }) },
     { path: "repairs", lazy: async () => ({ Component: (await import("./pages/RepairHistoryPage")).RepairHistoryPage }) },
     { path: "users", lazy: async () => ({ Component: (await import("./pages/UsersPage")).UsersPage }) },
     { path: "roles", lazy: async () => ({ Component: (await import("./pages/RolesPage")).RolesPage }) },
