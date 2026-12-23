@@ -1,5 +1,5 @@
 import { AppBadge, AppButton, AppCheckbox, AppDialog, AppErrorState, AppGrid, AppLoadingState, AppPageContainer, AppPageHeader, AppPanel, AppStack, AppText, AppTooltip, type AppTableColumn } from "@techraq/ui-react";
-import { appToast, ConfirmDialog, DataTable, getJobPostingById, getMatchingCandidates, RequirePermission } from "@techraq-platform/platform";
+import { ApiError, appToast, changeCandidateStatusShortlisted, ConfirmDialog, DataTable, getJobPostingById, getMatchingCandidates, RequirePermission, sendJobNotificationToCandidate } from "@techraq-platform/platform";
 import { ArrowLeft, CalendarClock, CircleCheck, Filter, MessageSquare, Send } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router";
@@ -31,6 +31,7 @@ export function MatchingCandidatesPage() {
   const [pending, setPending] = useState<number[]>([]);
   const [chooseOpen, setChooseOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [shortlisting, setShortlisting] = useState(false);
   const [ready, setReady] = useState(false);
   const [reload, setReload] = useState(0);
   const [page, setPage] = useState(1);
@@ -301,11 +302,25 @@ export function MatchingCandidatesPage() {
           <AppButton
             variant="outline"
             startIcon={<CircleCheck aria-hidden />}
-            onClick={() => {
-              const n = pending.length;
-              update(pending, (x) => (x.inviteStatus === "Not Sent" ? "Shortlisted" : x.inviteStatus));
+            loading={shortlisting}
+            onClick={async () => {
+              // TEMPORARY: shows in the browser console when the button handler runs.
+              console.log("[shortlist v1] clicked", { job: job?.entityId, pending });
+              if (!job) return;
+              const ids = pending;
+              setShortlisting(true);
+              try {
+                await changeCandidateStatusShortlisted({ jobEntityId: Number(job.entityId ?? id), candidateIds: ids });
+              } catch (err) {
+                appToast.error(err instanceof ApiError && err.detail ? err.detail : "Couldn't change the status to shortlisted.");
+                return;
+              } finally {
+                setShortlisting(false);
+              }
+              update(ids, (x) => (x.inviteStatus === "Not Sent" ? "Shortlisted" : x.inviteStatus));
               setChooseOpen(false);
-              appToast.success(`${n} candidate(s) shortlisted`);
+              appToast.success(`${ids.length} candidate(s) shortlisted`);
+              setReload((r) => r + 1);
             }}
           >
             Change Status to Shortlisted
@@ -328,9 +343,38 @@ export function MatchingCandidatesPage() {
         ].filter(Boolean).join(" ")}
         confirmLabel="Send"
         onConfirm={async () => {
+          if (!job) return;
           const n = pending.length;
+          const body = pendingCandidates.map((c) => ({
+            candidateCommStatusId: c.commStatusId,
+            candidateEmail: c.email,
+            candidateId: c.candidateId,
+            candidateName: c.name,
+            experience: c.experience ?? 0,
+            jobEntityId: Number(job.entityId ?? id),
+            jobId: job.jobId ?? "",
+            jobTitle: job.jobTitle,
+            jobTypeId: job.jobTypeId ?? 0,
+            jobTypeName: job.jobType ?? "",
+            locationId: job.locationId ?? 0,
+            locationName: job.workLocation ?? "",
+            skillId: job.primarySkillIds?.[0] ?? 0,
+            skillName: job.primarySkillName?.split(",")[0]?.trim() ?? "",
+            workeModeId: job.workModeId ?? 0,
+            workModeName: job.workMode ?? "",
+            departmentName: job.departmentName ?? "",
+            baseUrl: window.location.origin,
+            actionedBy: 0,
+          }));
+          try {
+            await sendJobNotificationToCandidate(body);
+          } catch (err) {
+            appToast.error(err instanceof ApiError && err.detail ? err.detail : "Couldn't send the job invitation.");
+            throw err;
+          }
           update(pending, (x) => (x.inviteStatus === "Invitation Sent" || x.inviteStatus === "Resent" ? "Resent" : "Invitation Sent"));
           appToast.success(`Job invitation sent to ${n} candidate(s)`);
+          setReload((r) => r + 1);
         }}
       />
     </AppPageContainer>

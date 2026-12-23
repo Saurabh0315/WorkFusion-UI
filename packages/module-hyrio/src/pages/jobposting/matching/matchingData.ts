@@ -12,6 +12,8 @@ export interface MatchingCandidate {
   inviteStatus: InviteStatus;
   interviewStatus: string;
   hasInterview: boolean;
+  /** The candidate's communication record for this job (0 when none yet). */
+  commStatusId: number;
 }
 
 export const inviteTone = { "Not Sent": "mute", Shortlisted: "info", "Invitation Sent": "ok", Resent: "warn" } as const;
@@ -61,6 +63,7 @@ export function toMatchingCandidate(raw: Record<string, unknown>): MatchingCandi
     inviteStatus: inviteOf(comm),
     interviewStatus: String(raw.status ?? raw.interviewStatus ?? ""),
     hasInterview: Number(raw.currentInterviewId) > 0,
+    commStatusId: Number(raw.candidateCommStatusId ?? raw.CandidateCommStatusId ?? 0) || 0,
   };
 }
 

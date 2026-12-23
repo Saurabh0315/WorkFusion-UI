@@ -54,6 +54,14 @@ export function getMatchingCandidates<T = unknown>(body: unknown): Promise<T[]> 
   return apiPost<T[]>(`/hyrio/Candidates/GetMatchingCandidates`, body);
 }
 
+export function sendJobNotificationToCandidate<T = unknown>(body: unknown): Promise<T> {
+  return apiPost<T>(`/hyrio/CandidateRecruitment/SendJobInvitations`, body);
+}
+
+export function changeCandidateStatusShortlisted<T = unknown>(body: unknown): Promise<T> {
+  return apiPost<T>(`/hyrio/CandidateRecruitment/ShortlistCandidates`, body);
+}
+
 /**
  * GET /common/getalldropdowns (CommonDropdownController): the choices of one master list. `type` names the list
  * ("Gender", "Location" ...) and `parentId` narrows it to the children of one parent (the qualifications of an

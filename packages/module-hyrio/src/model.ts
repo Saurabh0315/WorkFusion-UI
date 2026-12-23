@@ -51,6 +51,8 @@ export const jobPostingStatus: Record<JobPostingStatus, { label: string; tone: "
 
 export interface JobPostingListItem {
   entityId?: number;
+  /** The post's GUID (the API's JobId). */
+  jobId?: string;
     jobCode?: string | null;
     jobTitle: string;
     clientName: string;
