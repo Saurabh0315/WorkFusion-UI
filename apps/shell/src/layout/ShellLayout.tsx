@@ -95,9 +95,10 @@ export function ShellLayout() {
   const dispatch = useAppDispatch();
   const stored = useAppSelector((state) => state.auth.me);
   // The signed-in user lives in the Redux store, so every module reads it with useMe().
+  // Entra: the real user from /api/identity/me; development sign-in: the demo user.
   useEffect(() => {
-    dispatch(setMe(currentUser));
-  }, [dispatch]);
+    dispatch(setMe(session.user ?? currentUser));
+  }, [dispatch, session.user]);
 
   if (!stored) return <AppLoadingState label="Signing you in" />;
   const user = stored;

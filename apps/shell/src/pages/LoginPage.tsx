@@ -1,6 +1,9 @@
 import { AppAlert, AppButton, AppCheckbox, AppDivider, AppForm, AppFormField, AppHeading, AppLink, AppPasswordInput, AppStack, AppText, AppTextBox, useAppForm } from "@techraq/ui-react";
 import { Briefcase, FolderKanban, Grid2x2, Layers, LayoutGrid, ShieldCheck, Server } from "lucide-react";
-import type { ReactNode } from "react";
+import { apiGet } from "@techraq-platform/platform";
+import { useEffect, useState, type ReactNode } from "react";
+import type { SignInConfig } from "../auth/auth";
+import { PasswordSignIn } from "./PasswordSignIn"; // PasswordLogin
 import { z } from "zod";
 import { useAuthSession } from "../layout/session";
 
@@ -66,8 +69,104 @@ function Showcase() {
   );
 }
 
-/** The sign-in screen: shown by the shell for every address while the user is signed out (development mode). */
+/**
+ * Entra mode: one "Sign in with Microsoft" button for every company (TechRAQ, ALTN). Microsoft asks for the work
+ * account; the API then checks the person is a registered, active WorkFusion user. A refusal (inactive, not
+ * registered ...) comes back from the API and is shown above the button.
+ */
+function EntraSignIn() {
+  const session = useAuthSession();
+  const [opening, setOpening] = useState(false);
+  const [startError, setStartError] = useState<string>();
+
+  // Redirects to Microsoft; only returns (with an error) when the sign-in could not start, e.g. the API is down.
+  const signIn = async () => {
+    setStartError(undefined);
+    setOpening(true);
+    try {
+      await session.signIn();
+    } catch (error) {
+      setStartError(error instanceof Error ? error.message : "Microsoft sign-in could not start. Please try again.");
+      setOpening(false);
+    }
+  };
+
+  const error = startError ?? session.error;
+
+  // Which ways in are switched on (API: EntraTenants / PasswordLogin:Enabled).
+  const [options, setOptions] = useState<SignInConfig>();
+  useEffect(() => {
+    apiGet<SignInConfig>("/identity/signin-options").then(setOptions, () => setOptions(undefined));
+  }, []);
+  const microsoft = options === undefined || Boolean(options.clientId);
+  const passwordLogin = options?.passwordLogin === true; // PasswordLogin
+
+  return (
+    <AppStack gap="lg">
+      <AppStack gap="sm">
+        <AppHeading level={2} size="display">
+          Sign In
+        </AppHeading>
+        <AppText variant="muted">Sign in to your account to continue.</AppText>
+      </AppStack>
+
+      {error && (
+        <AppAlert tone="error" title="You can't sign in to WorkFusion" live>
+          {error}
+        </AppAlert>
+      )}
+
+      {microsoft && (
+        <AppButton fullWidth startIcon={<img src="/microsoft-logo.svg" alt="" aria-hidden="true" width={20} height={20} />} loading={opening} onClick={() => void signIn()}>
+          Sign in with Microsoft
+        </AppButton>
+      )}
+
+      {/* PasswordLogin: the optional email + password form (pages/PasswordSignIn.tsx). */}
+      {passwordLogin && (
+        <>
+          {microsoft && (
+            <div className="flex items-center gap-3">
+              <div className="flex-1">
+                <AppDivider decorative />
+              </div>
+              <AppText variant="muted">or sign in with email</AppText>
+              <div className="flex-1">
+                <AppDivider decorative />
+              </div>
+            </div>
+          )}
+          <PasswordSignIn />
+        </>
+      )}
+
+      <AppAlert tone="info">Use your TechRAQ or ALTN work account. Your workspace opens according to the role assigned by IT.</AppAlert>
+    </AppStack>
+  );
+}
+
+/** The sign-in screen: shown by the shell for every address while the user is signed out. */
 export function LoginPage() {
+  const session = useAuthSession();
+
+  if (session.mode === "entra") {
+    return (
+      <div className="grid h-dvh bg-background lg:grid-cols-[5fr_7fr] lg:overflow-hidden">
+        <Showcase />
+        <main className="flex items-center justify-center overflow-y-auto p-8">
+          <div className="w-full max-w-lg">
+            <EntraSignIn />
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  return <DevSignIn />;
+}
+
+/** Development mode: the mock sign-in (no Entra). */
+function DevSignIn() {
   const session = useAuthSession();
 
   const form = useAppForm<Values>({
@@ -76,7 +175,7 @@ export function LoginPage() {
     defaultValues: { email: "", password: "", keepSignedIn: true },
     // Mock sign-in: the API has no credentials endpoint yet. A real call goes here and throws the problem on failure.
     onSubmit: async () => {
-      session.signIn();
+      await session.signIn();
     },
   });
 
@@ -93,8 +192,13 @@ export function LoginPage() {
               <AppText variant="muted">Sign in with your TechRAQ account to continue.</AppText>
             </AppStack>
 
-            <AppButton variant="outline" fullWidth startIcon={<Grid2x2 aria-hidden="true" />} onClick={() => session.signIn()}>
-              Continue with Microsoft 365
+            <AppAlert tone="warning" title="Development sign-in">
+              No Microsoft account or WorkFusion user is checked here: anyone gets in. For real Microsoft sign-in set
+              VITE_AUTH_MODE=entra in apps/shell/.env.local and restart npm run dev.
+            </AppAlert>
+
+            <AppButton variant="outline" fullWidth startIcon={<Grid2x2 aria-hidden="true" />} onClick={() => void session.signIn()}>
+              Continue (development, no Microsoft check)
             </AppButton>
 
             <div className="flex items-center gap-3">
