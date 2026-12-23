@@ -30,9 +30,9 @@ const setFiltersOnly = (request: CandidateSearchRequest) =>
  * { statusCode, result: { items, totalCount, pageNumber, pageSize } }; this returns it as a PagedResult.
  */
 export async function getCandidateslist<T = unknown>(request: CandidateSearchRequest): Promise<PagedResult<T>> {
-  const res = await apiPost<{ result?: { items?: T[]; totalCount?: number; pageNumber?: number; pageSize?: number } | null }>("/hyrio/Candidates/GetAllCandidates", setFiltersOnly(request));
+  const res:any = await apiPost<{ result?: { items?: T[]; totalCount?: number; pageNumber?: number; pageSize?: number } | null }>("/hyrio/Candidates/GetAllCandidates", setFiltersOnly(request));
   const page = res?.result;
-  return { items: page?.items ?? [], totalCount: page?.totalCount ?? 0, page: page?.pageNumber ?? request.pageNumber, pageSize: page?.pageSize ?? request.pageSize };
+  return { items: page?.data ?? [], totalCount: page?.totalCount ?? 0, page: page?.pageNumber ?? request.pageNumber, pageSize: page?.pageSize ?? request.pageSize };
 }
 
 /** POST /hyrio/Candidates/AddCandidate: adds a candidate (`entityId` 0) or updates one (its `entityId`). */
@@ -43,6 +43,23 @@ export function addUpdateCandidate<T = unknown>(body: unknown): Promise<T> {
 /** GET /hyrio/Candidates/:id: one candidate with its education, experience, certifications and skills. */
 export function getCandidateDetailsById<T = unknown>(id: string | number): Promise<T> {
   return apiGet<T>(`/hyrio/Candidates/${id}`);
+}
+
+export function deleteCandidate(id: string | number): Promise<void> {
+  return apiDelete(`/hyrio/Candidates/${id}`);
+}
+
+
+export function getMatchingCandidates<T = unknown>(body: unknown): Promise<T[]> {
+  return apiPost<T[]>(`/hyrio/Candidates/GetMatchingCandidates`, body);
+}
+
+export function sendJobNotificationToCandidate<T = unknown>(body: unknown): Promise<T> {
+  return apiPost<T>(`/hyrio/CandidateRecruitment/SendJobInvitations`, body);
+}
+
+export function changeCandidateStatusShortlisted<T = unknown>(body: unknown): Promise<T> {
+  return apiPost<T>(`/hyrio/CandidateRecruitment/ShortlistCandidates`, body);
 }
 
 /**
@@ -109,15 +126,21 @@ export async function getJobPostingsList<T = unknown>(search: SearchJobPostingDt
 
 // ---- Job posting: one record, its lookups and its actions. The paths are the old Hyrio ones moved under /hyrio/JobPosting; confirm them with the API. ----
 
+
+
 export function getJobPostingById<T = unknown>(id: string | number): Promise<T> {
   return apiGet<T>(`/hyrio/JobPosting/${id}`);
 }
 export function addJobPosting<T = unknown>(body: unknown): Promise<T> {
-  return apiPost<T>("/hyrio/JobPosting", body);
+  return apiPost<T>("/hyrio/JobPosting/UpsertJobPost", body);
 }
 export function updateJobPosting<T = unknown>(id: string | number, body: unknown): Promise<T> {
   return apiPut<T>(`/hyrio/JobPosting/${id}`, body);
 }
+export function getActiveUsers<T = unknown>(): Promise<T[]> {
+  return apiGet<T[]>("/hyrio/Employees/GetActiveEmployees");
+}
+
 export function deleteJobPosting(id: string | number): Promise<void> {
   return apiDelete(`/hyrio/JobPosting/${id}`);
 }
@@ -143,3 +166,5 @@ export type JobPostingLookup = keyof typeof jobPostingLookups;
 export function getJobPostingLookup<T = unknown>(lookup: JobPostingLookup): Promise<T> {
   return apiGet<T>(jobPostingLookups[lookup]);
 }
+
+

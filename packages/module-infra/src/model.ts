@@ -2,17 +2,17 @@ export type AssetStatus = "InStock" | "Assigned" | "InRepair" | "Retired";
 export type AssetCategory = "Laptop" | "Monitor" | "Phone" | "Accessory" | "SoftwareLicense" | "Server";
 
 export interface AssetListItem {
-  id: string;
-  tag: string;
-  name: string;
-  category: AssetCategory;
-  serialNumber: string | null;
+ 
+  assetId: string;
+  assetNumber: string;
+  entity: string;
+  assetCategory: AssetCategory;
+  subCategory: string;
+  manufacturer: string;
+  dateOfPurchase: string;
+  warrantyExpiration: string | null;
   status: AssetStatus;
-  assignedEmployeeId: string | null;
-  assignedTo: string | null;
-  assignedOn: string | null;
-  purchasedOn: string;
-  cost: number;
+  ageingDays: number;
 }
 
 export interface AssetSummary {

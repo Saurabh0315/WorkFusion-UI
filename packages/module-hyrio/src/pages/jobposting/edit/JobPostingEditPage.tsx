@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { JobPostingEditor } from "../JobPostingEditor";
 import { fromDetails } from "../schema";
-import { staticJobPostingById, USE_STATIC_JOB_DATA } from "../staticData";
 
 /** Route /hyrio/job-postings/:id/edit: loads the job post with getJobPostingById, then shows the shared form filled in. */
 export function JobPostingEditPage() {
@@ -16,7 +15,7 @@ export function JobPostingEditPage() {
     setError(null);
     setLoaded(undefined);
     try {
-      setLoaded(fromDetails(USE_STATIC_JOB_DATA ? staticJobPostingById(id ?? "") : await getJobPostingById(id ?? "")));
+      setLoaded(fromDetails(await getJobPostingById(id ?? "")));
     } catch (err) {
       setError(err);
     }

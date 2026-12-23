@@ -39,6 +39,8 @@ export interface DataTableProps<T> {
    * `[{ id: "edit", label: "Edit", kind: "edit", href: ... }, { id: "delete", label: "Delete", kind: "delete", onSelect: ... }]`.
    */
   actions?: (row: T) => RowAction[];
+  /** False turns off drag-to-resize so the columns fill the panel's width (default true). */
+  resizable?: boolean;
 }
 
 export interface RowAction {
@@ -57,6 +59,8 @@ export interface RowAction {
 
 /** Every list table lets the user drag a column edge to widen or narrow it, and pick which columns show (a stable object: features cannot change while a table is mounted). */
 const columnFeatures = { columns: tableColumns({ resizing: true }) };
+/** Without resizing, columns act as minimums and the table fills its panel (a pinned Action column keeps its fixed width). */
+const fillFeatures = { columns: tableColumns({ resizing: false }) };
 
 /**
  * The application's list table: a bordered panel with a quiet uppercase header, roomy rows and a
@@ -70,7 +74,7 @@ const columnFeatures = { columns: tableColumns({ resizing: true }) };
  *
  * The header look comes from the table tokens in apps/shell/src/index.css, so it follows the theme.
  */
-export function DataTable<T>({ id, label, columns, paged, getRowId, getRowLabel, emptyState, density = "spacious", pageSizeOptions = [10, 25, 50], itemName = "results", title, getRowTone, actions }: DataTableProps<T>) {
+export function DataTable<T>({ id, label, columns, paged, getRowId, getRowLabel, emptyState, density = "spacious", pageSizeOptions = [10, 25, 50], itemName = "results", title, getRowTone, actions, resizable = true }: DataTableProps<T>) {
   const { query, server } = paged;
   const allColumns: readonly AppTableColumn<T>[] = actions
     ? [
@@ -79,6 +83,7 @@ export function DataTable<T>({ id, label, columns, paged, getRowId, getRowLabel,
           id: "actions",
           header: "Action",
           enableSorting: false,
+          enableResizing: false,
           align: "center",
           size: 96,
           minSize: 96,
@@ -118,7 +123,7 @@ export function DataTable<T>({ id, label, columns, paged, getRowId, getRowLabel,
         emptyText={emptyState === null ? "" : undefined}
         server={server}
         enablePagination={false}
-        features={columnFeatures}
+        features={resizable ? columnFeatures : fillFeatures}
         {...(actions ? { initialState: { columnPinning: { right: ["actions"] } } } : {})}
       />
       {/* The pager is compact: smaller control height and padding than the form fields (tokens set on the wrapper). */}
