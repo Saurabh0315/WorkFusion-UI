@@ -108,6 +108,18 @@ export async function getAssetMasterDropdowns(
       signal
     );
 
+    // Handle valid empty-data response
+    if (
+      !response.isSuccess &&
+      response.statusCode === 200 &&
+      response.message?.trim().toLowerCase() === "no data found." &&
+      Array.isArray(response.result?.data) &&
+      response.result.data.length === 0
+    ) {
+      return items;
+    }
+
+    // Handle actual API failures
     if (!response.isSuccess || !response.result) {
       throw new Error(
         response.message || "Failed to load dropdown values."
