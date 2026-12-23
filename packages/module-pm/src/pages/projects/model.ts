@@ -8,6 +8,35 @@ export type ProjectHealth = (typeof PROJECT_HEALTH)[number];
 
 type Tone = "ok" | "warn" | "bad" | "info" | "mute" | "accent";
 
+/** Fields returned by the project list endpoint. */
+export interface ProjectListItem {
+  projectId: number;
+  code: string;
+  name: string;
+  tags: string | null;
+  status: string;
+  priority: string;
+  startDate: string;
+  dueDate: string;
+}
+
+/** Fields returned by the milestone endpoints. */
+export interface ProjectMilestone {
+  milestoneId: number;
+  projectId: number;
+  milestoneName: string;
+  targetDate: string;
+  status: string | null;
+  description: string | null;
+}
+
+export interface MilestoneWrite {
+  milestoneName: string;
+  targetDate: string;
+  status: string;
+  description: string | null;
+}
+
 /** The badge tone of each status and health value. */
 export const statusTone: Record<ProjectStatus, Tone> = { Planning: "info", "In progress": "accent", "On hold": "warn", Completed: "ok", Cancelled: "bad" };
 export const healthTone: Record<ProjectHealth, Tone> = { "Not measured": "mute", "On track": "ok", "At risk": "warn", "Off track": "bad" };

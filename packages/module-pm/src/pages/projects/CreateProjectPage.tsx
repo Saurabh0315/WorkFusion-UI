@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AppActionsBar, AppAvatar, AppBadge, AppButton, AppGrid, AppGridItem, AppKeyValue, AppPageContainer, AppPageHeader, AppPanel, AppStack, AppTagInput, AppText, FormatDataType, useUiTime } from "@techraq/ui-react";
+import { AppActionsBar, AppAvatar, AppBadge, AppButton, AppGrid, AppGridItem, AppKeyValue, AppNote, AppPageContainer, AppPageHeader, AppPanel, AppStack, AppTagInput, AppText, FormatDataType, useUiTime } from "@techraq/ui-react";
 import { appToast, fieldColumns, FormDateField, FormSelect, FormTextField, RequirePermission } from "@techraq-platform/platform";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, CirclePlus, Trash2 } from "lucide-react";
@@ -73,7 +73,7 @@ export function CreateProjectPage() {
         members: values.team,
       }, { description: values.description, objectives: values.objectives, healthCheckedAt: "—" });
       await queryClient.invalidateQueries({ queryKey: ["pm-projects"] });
-      appToast.success("Project created", { description: values.name });
+      appToast.warning("Preview created", { description: "Not saved to the backend or shown in the project list." });
       navigate(LIST_PATH);
     },
     () => appToast.warning("Please fix the highlighted fields", { id: "project-invalid" }),
@@ -85,6 +85,7 @@ export function CreateProjectPage() {
     <AppPageContainer width="wide">
       <AppPageHeader title="Create project" subtitle="Leaders and team members become project members. The project ID is generated from the name if you leave it empty." backHref={LIST_PATH} backLabel="Back to projects" />
       <RequirePermission permission="pm.projects.write">
+        <AppNote variant="amber">This form is a preview. Projects created here are not saved to the backend and will not appear in the project list.</AppNote>
         <form noValidate onSubmit={(e) => void create(e)}>
           <AppGrid columns={12}>
             <AppGridItem span={{ base: 12, xl: 8 }}>

@@ -17,12 +17,11 @@ export const activeProjectFilterCount = (v: ProjectFilterValues) => Object.value
 const options = (values: readonly string[]) => values.map((value) => ({ value, label: value }));
 
 /** The filters pop-up of the project list: status, priority and health. */
-export function ProjectFilters({ open, onOpenChange, values, onApply }: { open: boolean; onOpenChange: (open: boolean) => void; values: ProjectFilterValues; onApply: (values: ProjectFilterValues) => void }) {
+export function ProjectFilters({ open, onOpenChange, values, onApply }: { open: boolean; onOpenChange: (open: boolean) => void; values: ProjectFilterValues; onApply: (values: ProjectFilterValues) => boolean }) {
   const { control, handleSubmit, reset } = useForm<ProjectFilterValues>({ values });
 
   const apply = handleSubmit((f) => {
-    onApply(f);
-    onOpenChange(false);
+    if (onApply(f)) onOpenChange(false);
   });
 
   return (
@@ -52,13 +51,13 @@ export function ProjectFilters({ open, onOpenChange, values, onApply }: { open: 
       <form id="project-filters" onSubmit={apply} noValidate>
         <AppGrid columns={12}>
           <AppGridItem span={fieldColumns.full}>
-            <FormSelect control={control} name="status" label="Status" options={options(PROJECT_STATUSES)} placeholder="All" clearable />
+            <FormSelect control={control} name="status" label="Status" options={options([...PROJECT_STATUSES, "Active", "Planned"])} placeholder="All" clearable />
           </AppGridItem>
           <AppGridItem span={fieldColumns.full}>
-            <FormSelect control={control} name="priority" label="Priority" options={options(PROJECT_PRIORITIES)} placeholder="All" clearable />
+            <FormSelect control={control} name="priority" label="Priority" options={options(PROJECT_PRIORITIES)} placeholder="All" clearable helperText="Filters the current page only." />
           </AppGridItem>
           <AppGridItem span={fieldColumns.full}>
-            <FormSelect control={control} name="health" label="Health" options={options(PROJECT_HEALTH)} placeholder="All" clearable />
+            <FormSelect control={control} name="health" label="Health" options={options(PROJECT_HEALTH)} placeholder="All" clearable helperText="Health is not provided by the project API." />
           </AppGridItem>
         </AppGrid>
       </form>

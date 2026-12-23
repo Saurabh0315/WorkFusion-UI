@@ -1,14 +1,16 @@
-import { AppAvatar, AppBadge, AppButton, AppGrid, AppGridItem, AppKeyValue, AppPanel, AppStack, AppTagGroup, AppText, FormatDataType, useUiTime } from "@techraq/ui-react";
+import { AppAvatar, AppBadge, AppButton, AppErrorState, AppGrid, AppGridItem, AppKeyValue, AppLoadingState, AppPanel, AppStack, AppTagGroup, AppText, FormatDataType, useUiTime } from "@techraq/ui-react";
 import { Flag, TriangleAlert } from "lucide-react";
-import { SprintProgress, milestoneTone, riskKindTone } from "./parts";
+import { SprintProgress, riskKindTone } from "./parts";
 import type { TabProps } from "./tab";
+import { milestoneDate, milestoneStatusTone, useMilestones } from "./useMilestones";
 
 /** Overview: about, the current sprint, upcoming milestones, open risks, key facts and leadership. */
-export function OverviewTab({ project: p, ws, today, goTab }: TabProps) {
+export function OverviewTab({ project: p, projectId, ws, today, goTab }: TabProps) {
   const time = useUiTime();
+  const milestones = useMilestones(projectId);
   const day = (d: string) => (d ? time.formatData(FormatDataType.Date, d) : "—");
   const sprint = ws.sprints.find((s) => s.status === "Active");
-  const upcoming = ws.milestones.filter((m) => m.status !== "Completed").sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+  const upcoming = (milestones.data ?? []).filter((m) => m.status !== "Completed").slice(0, 3);
   const openRisks = ws.risks.filter((r) => r.status !== "Closed").slice(0, 3);
   const leadership = [
     { role: "Project manager", name: p.manager },
@@ -34,15 +36,7 @@ export function OverviewTab({ project: p, ws, today, goTab }: TabProps) {
           </AppPanel>
 
           {sprint ? (
-            <AppPanel
-              title={`Current sprint · ${sprint.name}`}
-              headingLevel={2}
-              headerActions={
-                <AppButton variant="ghost" size="sm" onClick={() => goTab("board")}>
-                  Open board
-                </AppButton>
-              }
-            >
+            <AppPanel title={`Current sprint · ${sprint.name}`} headingLevel={2}>
               <SprintProgress ws={ws} sprintId={sprint.id} today={today} start={day(sprint.start)} end={day(sprint.end)} active />
             </AppPanel>
           ) : null}
@@ -56,18 +50,24 @@ export function OverviewTab({ project: p, ws, today, goTab }: TabProps) {
               </AppButton>
             }
           >
-            {upcoming.length ? (
+            {projectId === null ? (
+              <AppText variant="muted">Milestones are available only for projects saved in the backend.</AppText>
+            ) : milestones.isPending ? (
+              <AppLoadingState label="Loading milestones" />
+            ) : milestones.error ? (
+              <AppErrorState error={milestones.error} onRetry={() => void milestones.refetch()} />
+            ) : upcoming.length ? (
               <AppStack gap="md">
                 {upcoming.map((m) => (
-                  <AppStack key={m.id} direction="row" gap="sm" align="center" justify="between">
+                  <AppStack key={m.milestoneId} direction="row" gap="sm" align="center" justify="between">
                     <AppStack direction="row" gap="sm" align="center">
                       <Flag aria-hidden="true" />
                       <div className="flex flex-col leading-tight">
-                        <AppText variant="strong">{m.name}</AppText>
-                        <AppText variant="muted">{day(m.date)}</AppText>
+                        <AppText variant="strong">{m.milestoneName}</AppText>
+                        <AppText variant="muted">{day(milestoneDate(m.targetDate))}</AppText>
                       </div>
                     </AppStack>
-                    <AppBadge tone={milestoneTone[m.status]}>{m.status}</AppBadge>
+                    <AppBadge tone={milestoneStatusTone(m.status)}>{m.status || "—"}</AppBadge>
                   </AppStack>
                 ))}
               </AppStack>

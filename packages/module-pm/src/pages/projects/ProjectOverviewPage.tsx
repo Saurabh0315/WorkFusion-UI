@@ -2,20 +2,16 @@ import { AppAvatar, AppBadge, AppEmptyState, AppErrorState, AppLoadingState, App
 import { RequirePermission, useHasPermission } from "@techraq-platform/platform";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { useParams } from "react-router";
-import { healthTone, statusTone, type ProjectDetail } from "./model";
-import { staticProjectById } from "./staticData";
+import { useParams, useSearchParams } from "react-router";
+import { CURRENT_USER, healthTone, statusTone, type ProjectDetail } from "./model";
+import { addStaticProject, staticProjectById } from "./staticData";
 import { ActivityTab } from "./workspace/ActivityTab";
-import { BacklogTab } from "./workspace/BacklogTab";
-import { BoardTab } from "./workspace/BoardTab";
 import { MilestonesTab } from "./workspace/MilestonesTab";
 import { OverviewTab } from "./workspace/OverviewTab";
 import { PriorityBadge } from "./workspace/parts";
 import { RisksTab } from "./workspace/RisksTab";
 import { SettingsTab } from "./workspace/SettingsTab";
-import { SprintsTab } from "./workspace/SprintsTab";
 import type { TabProps } from "./workspace/tab";
-import { TasksTab } from "./workspace/TasksTab";
 import { TeamTab } from "./workspace/TeamTab";
 import { useWorkspace } from "./workspace/useWorkspace";
 
@@ -23,10 +19,6 @@ const LIST_PATH = "/pm/projects";
 
 const tabs: { id: string; label: string; render: (p: TabProps) => ReactNode }[] = [
   { id: "overview", label: "Overview", render: (p) => <OverviewTab {...p} /> },
-  { id: "board", label: "Board", render: (p) => <BoardTab {...p} /> },
-  { id: "tasks", label: "Tasks", render: (p) => <TasksTab {...p} /> },
-  { id: "backlog", label: "Backlog", render: (p) => <BacklogTab {...p} /> },
-  { id: "sprints", label: "Sprints", render: (p) => <SprintsTab {...p} /> },
   { id: "team", label: "Team", render: (p) => <TeamTab {...p} /> },
   { id: "milestones", label: "Milestones", render: (p) => <MilestonesTab {...p} /> },
   { id: "risks", label: "Risks & issues", render: (p) => <RisksTab {...p} /> },
@@ -35,20 +27,24 @@ const tabs: { id: string; label: string; render: (p: TabProps) => ReactNode }[] 
 ];
 
 /** The project header and workspace tabs, once the project is loaded. */
-function Workspace({ project: p }: { project: ProjectDetail }) {
+function Workspace({ project: p, previewCode }: { project: ProjectDetail; previewCode: string | null }) {
   const { today } = useUiTime();
   const canWrite = useHasPermission("pm.projects.write");
   const [tab, setTab] = useState("overview");
   const { ws, act } = useWorkspace(p, today());
 
   const canEdit = canWrite && !p.archived;
-  const props = ws ? { project: p, ws, act, today: today(), canEdit, goTab: setTab } : null;
-  const badge = (id: string) => (!ws ? undefined : id === "tasks" ? ws.tasks.length : id === "team" ? ws.members.length : id === "risks" ? ws.risks.filter((r) => r.status !== "Closed").length : undefined);
+  const projectIdText = /^PREVIEW-(\d+)$/.exec(p.id)?.[1];
+  const parsedProjectId = projectIdText ? Number(projectIdText) : null;
+  const projectId = parsedProjectId && Number.isSafeInteger(parsedProjectId) && parsedProjectId > 0 ? parsedProjectId : null;
+  const props = ws ? { project: p, projectId, ws, act, today: today(), canEdit, canEditMilestones: canWrite, goTab: setTab } : null;
+  const badge = (id: string) => (!ws ? undefined : id === "team" ? ws.members.length : id === "risks" ? ws.risks.filter((r) => r.status !== "Closed").length : undefined);
 
   return (
     <AppStack gap="md">
-      <AppPageHeader title={p.name} subtitle={`Project ${p.id}`} backHref={LIST_PATH} backLabel="Back to projects" />
-      {p.archived ? <AppNote variant="amber">This project is archived and read-only. Restore it from Settings.</AppNote> : null}
+      <AppPageHeader title={p.name} subtitle={`Project ${previewCode || p.id}`} backHref={LIST_PATH} backLabel="Back to projects" />
+      <AppNote variant="amber">Milestones are connected to the backend for saved projects. Other workspace sections contain sample data and their changes are temporary.</AppNote>
+      {p.archived ? <AppNote variant="amber">The preview project is archived and read-only. Restore it from Settings. This does not affect backend milestones.</AppNote> : null}
       <AppStack direction="row" gap="sm" align="center" wrap>
         <AppBadge tone={statusTone[p.status]} dot>{p.status}</AppBadge>
         <AppBadge tone={healthTone[p.health]} dot>{p.health}</AppBadge>
@@ -66,10 +62,25 @@ function Workspace({ project: p }: { project: ProjectDetail }) {
   );
 }
 
-/** Route /pm/projects/:id: the project workspace (Overview, Board, Tasks, Backlog, Sprints, Team, Milestones, Risks & issues, Activity, Settings), on static data for now. */
+/** Route /pm/projects/:id: the project workspace and its sections. */
 export function ProjectOverviewPage() {
   const { id = "" } = useParams();
-  const query = useQuery({ queryKey: ["pm-project", id], queryFn: () => Promise.resolve(staticProjectById(id)) });
+  const [params] = useSearchParams();
+  const previewName = params.get("name");
+  const query = useQuery({
+    queryKey: ["pm-project", id],
+    queryFn: () => {
+      let project = staticProjectById(id);
+      if (!project && /^preview-\d+$/i.test(id) && previewName) {
+        addStaticProject({
+          id: id.toUpperCase(), name: previewName, manager: CURRENT_USER, status: "Planning", priority: "Medium",
+          health: "Not measured", startDate: "", endDate: "", tags: [], leadDeveloper: "", qaLead: "", members: [],
+        });
+        project = staticProjectById(id);
+      }
+      return Promise.resolve(project);
+    },
+  });
   const p = query.data;
 
   return (
@@ -78,7 +89,7 @@ export function ProjectOverviewPage() {
         {query.isPending ? <AppLoadingState label="Loading project" /> : null}
         {query.error ? <AppErrorState error={query.error} onRetry={() => void query.refetch()} backHref={LIST_PATH} backLabel="Back to projects" /> : null}
         {!query.isPending && !query.error && !p ? <AppEmptyState title="Project not found" description={`There is no project with the ID ${id}.`} /> : null}
-        {p ? <Workspace key={p.id} project={p} /> : null}
+        {p ? <Workspace key={p.id} project={p} previewCode={params.get("code")} /> : null}
       </RequirePermission>
     </AppPageContainer>
   );
