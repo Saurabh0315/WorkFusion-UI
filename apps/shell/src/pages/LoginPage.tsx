@@ -1,6 +1,9 @@
 import { AppAlert, AppButton, AppCheckbox, AppDivider, AppForm, AppFormField, AppHeading, AppLink, AppPasswordInput, AppStack, AppText, AppTextBox, useAppForm } from "@techraq/ui-react";
 import { Briefcase, FolderKanban, Grid2x2, Layers, LayoutGrid, ShieldCheck, Server } from "lucide-react";
-import type { ReactNode } from "react";
+import { apiGet } from "@techraq-platform/platform";
+import { useEffect, useState, type ReactNode } from "react";
+import type { SignInConfig } from "../auth/auth";
+import { PasswordSignIn } from "./PasswordSignIn"; // PasswordLogin
 import { z } from "zod";
 import { useAuthSession } from "../layout/session";
 
@@ -66,55 +69,78 @@ function Showcase() {
   );
 }
 
-const entraSchema = z.object({
-  email: z.email("Work email: enter an address like name@company.com."),
-});
-type EntraValues = z.infer<typeof entraSchema>;
-
 /**
- * Entra mode: one sign-in for every company. The email's domain picks the company (its Microsoft tenant and app);
- * Microsoft then asks for the password. Errors: an unknown domain shows on the field; a refused WorkFusion access
- * (inactive, not registered ...) comes back from the API and is shown above the form.
+ * Entra mode: one "Sign in with Microsoft" button for every company (TechRAQ, ALTN). Microsoft asks for the work
+ * account; the API then checks the person is a registered, active WorkFusion user. A refusal (inactive, not
+ * registered ...) comes back from the API and is shown above the button.
  */
 function EntraSignIn() {
   const session = useAuthSession();
+  const [opening, setOpening] = useState(false);
+  const [startError, setStartError] = useState<string>();
 
-  const form = useAppForm<EntraValues>({
-    id: "entra-login",
-    schema: entraSchema,
-    defaultValues: { email: "" },
-    // Redirects to the company's Microsoft sign-in; throws (shown on the form) when the domain is unknown.
-    onSubmit: async ({ email }) => {
-      await session.signIn(email);
-    },
-  });
+  // Redirects to Microsoft; only returns (with an error) when the sign-in could not start, e.g. the API is down.
+  const signIn = async () => {
+    setStartError(undefined);
+    setOpening(true);
+    try {
+      await session.signIn();
+    } catch (error) {
+      setStartError(error instanceof Error ? error.message : "Microsoft sign-in could not start. Please try again.");
+      setOpening(false);
+    }
+  };
+
+  const error = startError ?? session.error;
+
+  // Which ways in are switched on (API: EntraTenants / PasswordLogin:Enabled).
+  const [options, setOptions] = useState<SignInConfig>();
+  useEffect(() => {
+    apiGet<SignInConfig>("/identity/signin-options").then(setOptions, () => setOptions(undefined));
+  }, []);
+  const microsoft = options === undefined || Boolean(options.clientId);
+  const passwordLogin = options?.passwordLogin === true; // PasswordLogin
 
   return (
     <AppStack gap="lg">
       <AppStack gap="sm">
         <AppHeading level={2} size="display">
-          Welcome back
+          Sign In
         </AppHeading>
-        <AppText variant="muted">Enter your work email. You then sign in with your company's Microsoft account.</AppText>
+        <AppText variant="muted">Sign in to your account to continue.</AppText>
       </AppStack>
 
-      {session.error && (
+      {error && (
         <AppAlert tone="error" title="You can't sign in to WorkFusion" live>
-          {session.error}
+          {error}
         </AppAlert>
       )}
 
-      <AppForm form={form} layout="vertical" hideActions>
-        <AppFormField size={12}>
-          <AppTextBox {...form.field.text("email")} inputType="email" label="Work email" autoComplete="username" placeholder="name@company.com" required />
-        </AppFormField>
-      </AppForm>
+      {microsoft && (
+        <AppButton fullWidth startIcon={<img src="/microsoft-logo.svg" alt="" aria-hidden="true" width={20} height={20} />} loading={opening} onClick={() => void signIn()}>
+          Sign in with Microsoft
+        </AppButton>
+      )}
 
-      <AppButton type="submit" form="entra-login" fullWidth startIcon={<Grid2x2 aria-hidden="true" />} loading={form.isSubmitting}>
-        Continue with Microsoft
-      </AppButton>
+      {/* PasswordLogin: the optional email + password form (pages/PasswordSignIn.tsx). */}
+      {passwordLogin && (
+        <>
+          {microsoft && (
+            <div className="flex items-center gap-3">
+              <div className="flex-1">
+                <AppDivider decorative />
+              </div>
+              <AppText variant="muted">or sign in with email</AppText>
+              <div className="flex-1">
+                <AppDivider decorative />
+              </div>
+            </div>
+          )}
+          <PasswordSignIn />
+        </>
+      )}
 
-      <AppAlert tone="info">Access is role-based. Your workspace opens according to the role assigned by IT.</AppAlert>
+      <AppAlert tone="info">Use your TechRAQ or ALTN work account. Your workspace opens according to the role assigned by IT.</AppAlert>
     </AppStack>
   );
 }
@@ -166,8 +192,13 @@ function DevSignIn() {
               <AppText variant="muted">Sign in with your TechRAQ account to continue.</AppText>
             </AppStack>
 
+            <AppAlert tone="warning" title="Development sign-in">
+              No Microsoft account or WorkFusion user is checked here: anyone gets in. For real Microsoft sign-in set
+              VITE_AUTH_MODE=entra in apps/shell/.env.local and restart npm run dev.
+            </AppAlert>
+
             <AppButton variant="outline" fullWidth startIcon={<Grid2x2 aria-hidden="true" />} onClick={() => void session.signIn()}>
-              Continue with Microsoft 365
+              Continue (development, no Microsoft check)
             </AppButton>
 
             <div className="flex items-center gap-3">
