@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AppActionsBar, AppButton, AppGrid, AppGridItem, AppKeyValue, AppPageContainer, AppPageHeader, AppPanel, AppStack, AppTagInput, AppText } from "@techraq/ui-react";
-import { ApiError, appToast, createProject, fieldColumns, FormDateField, FormSelect, FormTextField, getActiveUsers, getAssetMasterDropdowns, getClients, RequirePermission } from "@techraq-platform/platform";
+import { ApiError, appToast, createProject, fieldColumns, FormDateField, FormSelect, FormTextField, getActiveEmployees, getAssetMasterDropdowns, getClients, RequirePermission } from "@techraq-platform/platform";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, CirclePlus, Trash2 } from "lucide-react";
 import { useEffect } from "react";
@@ -33,20 +33,14 @@ export function CreateProjectPage() {
   enabled: !!v.entityId,
   queryFn: async ({ signal }) => (await getClients(Number(v.entityId), signal)).map((c) => ({ id: String(c.id), name: c.name })),
 });
-  const users = useQuery({
-    queryKey: ["pm-users"],
-    queryFn: async () => {
-      const body: any = await getActiveUsers();
-      // The response may be a plain list or wrapped in a CommandResult.
-      const inner = body?.result ?? body?.data ?? body;
-      const rows: any[] = Array.isArray(inner) ? inner : (inner?.employees ?? []);
-      return rows.map((e) => ({
-        id: String(e.entityId ?? e.userId ?? e.id),
-        name: String(e.fullName ?? e.employeeName ?? e.name ?? `${e.firstName ?? ""} ${e.lastName ?? ""}`.trim()),
-      }));
-    },
-  });
-
+ const users = useQuery({
+  queryKey: ["pm-users"],
+  queryFn: async () => {
+    const body: any = await getActiveEmployees();
+    const rows: { entityId: number; name: string }[] = body?.result?.[0]?.employees ?? [];
+    return rows.map((e) => ({ id: String(e.entityId), name: e.name }));
+  },
+});
   // A client belongs to one entity, so changing the entity clears the client.
   useEffect(() => setValue("clientId", ""), [v.entityId, setValue]);
 
