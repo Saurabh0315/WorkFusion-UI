@@ -106,7 +106,7 @@ export function SprintProgress({ ws, sprintId, today, end, start, active }: { ws
 }
 
 /** A dialog around a form: Cancel and a submit button in the footer. */
-export function FormDialog({ open, onOpenChange, title, description, submitLabel, onSubmit, children, size, leading }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; description?: string; submitLabel: string; onSubmit: FormEventHandler<HTMLFormElement>; children: ReactNode; size?: "sm" | "md" | "lg"; leading?: ReactNode }) {
+export function FormDialog({ open, onOpenChange, title, description, submitLabel, onSubmit, children, size, leading, loading }: { open: boolean; onOpenChange: (open: boolean) => void; title: string; description?: string; submitLabel: string; onSubmit: FormEventHandler<HTMLFormElement>; children: ReactNode; size?: "sm" | "md" | "lg"; leading?: ReactNode; loading?: boolean }) {
   const formId = useId();
   return (
     <AppDialog
@@ -118,10 +118,10 @@ export function FormDialog({ open, onOpenChange, title, description, submitLabel
       footer={
         <>
           {leading}
-          <AppButton variant="outline" onClick={() => onOpenChange(false)}>
+          <AppButton variant="outline" disabled={loading} onClick={() => onOpenChange(false)}>
             Cancel
           </AppButton>
-          <AppButton type="submit" form={formId}>
+          <AppButton type="submit" form={formId} loading={loading}>
             {submitLabel}
           </AppButton>
         </>

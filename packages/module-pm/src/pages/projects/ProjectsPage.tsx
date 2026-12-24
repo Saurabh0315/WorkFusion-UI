@@ -8,7 +8,7 @@ import { activeProjectFilterCount, emptyProjectFilters, ProjectFilters, type Pro
 
 const columns: AppTableColumn<ProjectDto>[] = [
   { id: "code", header: "Code", accessorKey: "code", enableSorting: false, minSize: 100 },
-  { id: "name", header: "Project name", accessorKey: "name", enableSorting: false, minSize: 240, cell: ({ row }) => <AppLink href={`/pm/projects/${row.original.projectId}`} variant="quiet">{row.original.name}</AppLink> },
+  { id: "name", header: "Project name", accessorKey: "name", enableSorting: false, minSize: 240, cell: ({ row }) => <AppLink href={`/pm/projects/PREVIEW-${row.original.projectId}?${new URLSearchParams({ name: row.original.name, code: row.original.code })}`} variant="quiet">{row.original.name}</AppLink> },
   { id: "entityName", header: "Entity name", accessorKey: "entityName", enableSorting: false, minSize: 140 },
   { id: "clientName", header: "Client name", accessorKey: "clientName", enableSorting: false, minSize: 160 },
   { id: "status", header: "Status", accessorKey: "status", enableSorting: false, minSize: 130, cell: ({ row }) => <AppBadge tone={statusTone[row.original.status as ProjectStatus] ?? "mute"} dot>{row.original.status}</AppBadge> },

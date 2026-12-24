@@ -43,6 +43,39 @@ In development Vite forwards `/api` to `VITE_API_PROXY_TARGET` (default `https:/
 | `npm run build` | Production build into `apps/shell/dist` |
 | `npm run preview` | Serves the production build locally |
 
+## Project risks and issues
+
+Project workspace tabs use the `tab` query parameter (for example
+`?name=test&code=TEST&tab=milestones` or `&tab=risks`). Add, edit and delete
+dialogs use `action=add`, `action=edit&itemId=1` and
+`action=delete&itemId=1`; milestones support `action=complete&itemId=1`
+(confirmed before saving), and risks also support `action=close&itemId=1` and
+`action=filter`. Refresh and Back/Forward restore the selected tab or dialog.
+Existing project name, code and other query parameters are preserved. Closing
+or successfully saving a dialog removes its action parameters. Record actions
+fetch and validate the item against the current project; invalid links show
+an error with a way back. Opening a URL never submits or deletes data.
+
+The project workspace uses `/api/pm/risks` for project-scoped GET and POST,
+`/api/pm/risks/{id}` for GET, PUT and DELETE, and `/api/pm/risks/search` and
+`/api/pm/risks/filter` for searching and filtering. When both are active, the UI
+intersects the two API result sets by risk ID. These endpoints return complete
+lists, so pagination is local to the returned results.
+The tab uses neutral summary cards with status icons and an integrated table
+toolbar showing the matching item count. Raised dates are date-only; pagination
+appears when needed, with the selected page-size control retained.
+The Risks & issues tab badge counts all project items, including closed ones,
+independently of table search and filters.
+
+Owners come from `/api/hyrio/Employees/GetActiveEmployees`; the employee
+`entityId` is submitted as `ownerId`. An owner and due date are optional.
+Each new-item dialog starts with empty fields and the default type, severity
+and status; failed saves keep the entered values available for retry.
+Closing an item fetches its latest values before PUT, sets its status to
+`Closed`, and appends the resolution to its mitigation plan. Successful writes
+refresh the list, summary counts, tab badge and overview. Other preview
+workspace data remains local.
+
 ## Configuration (`apps/shell/.env.local`)
 
 | Variable | Used | Meaning |
