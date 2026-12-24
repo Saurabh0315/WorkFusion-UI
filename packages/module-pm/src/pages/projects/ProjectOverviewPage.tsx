@@ -73,7 +73,7 @@ export function ProjectOverviewPage() {
       let project = staticProjectById(id);
       if (!project && /^preview-\d+$/i.test(id) && previewName) {
         addStaticProject({
-          id: id.toUpperCase(), name: previewName, manager: CURRENT_USER, status: "Planning", priority: "Medium",
+          id: id.toUpperCase(), name: previewName, entityName: "", manager: CURRENT_USER, status: "Planning", priority: "Medium",
           health: "Not measured", startDate: "", endDate: "", tags: [], leadDeveloper: "", qaLead: "", members: [],
         });
         project = staticProjectById(id);

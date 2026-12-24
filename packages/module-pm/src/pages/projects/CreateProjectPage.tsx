@@ -1,199 +1,170 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { AppActionsBar, AppAvatar, AppBadge, AppButton, AppGrid, AppGridItem, AppKeyValue, AppNote, AppPageContainer, AppPageHeader, AppPanel, AppStack, AppTagInput, AppText, FormatDataType, useUiTime } from "@techraq/ui-react";
-import { appToast, fieldColumns, FormDateField, FormSelect, FormTextField, RequirePermission } from "@techraq-platform/platform";
-import { useQueryClient } from "@tanstack/react-query";
+import { AppActionsBar, AppButton, AppGrid, AppGridItem, AppKeyValue, AppPageContainer, AppPageHeader, AppPanel, AppStack, AppTagInput, AppText } from "@techraq/ui-react";
+import { ApiError, appToast, createProject, fieldColumns, FormDateField, FormSelect, FormTextField, getActiveEmployees, getAssetMasterDropdowns, getClients, RequirePermission } from "@techraq-platform/platform";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, CirclePlus, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { Controller, useForm, useWatch } from "react-hook-form";
+import { useEffect } from "react";
+import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router";
-import { AddMemberDialog } from "./AddMemberDialog";
-import { autoProjectId, CURRENT_USER, PEOPLE, PEOPLE_NAMES, PROJECT_PRIORITIES, PROJECT_STATUSES, statusTone } from "./model";
-import { createProjectSchema, emptyProject, type CreateProjectForm } from "./schema";
-import { addStaticProject, staticProjectIdTaken } from "./staticData";
+import { autoProjectId, PROJECT_PRIORITIES, PROJECT_STATUSES } from "./model";
+import { createProjectSchema, emptyMember, emptyProject, type CreateProjectForm } from "./schema";
 
 const LIST_PATH = "/pm/projects";
 const options = (values: readonly string[]) => values.map((value) => ({ value, label: value }));
-const people = PEOPLE_NAMES.map((n) => ({ value: n, label: n }));
 
-/** The review card beside the form: the choices so far, as the project will be created. */
-function Review({ control }: { control: ReturnType<typeof useForm<CreateProjectForm>>["control"] }) {
-  const time = useUiTime();
-  const v = useWatch({ control });
-  const id = (v.id || autoProjectId(v.name ?? "")).toUpperCase();
-  const date = (d?: string | null) => (d ? time.formatData(FormatDataType.Date, d) : "—");
-  const team = v.team ?? [];
-  return (
-    <AppKeyValue
-      columns="always"
-      labelWidth={120}
-      items={[
-        { label: "Project", value: v.name ? `${v.name}${id ? ` (${id})` : ""}` : "—" },
-        { label: "Status", value: v.status ? <AppBadge tone={statusTone[v.status]} dot>{v.status}</AppBadge> : "—" },
-        { label: "Priority", value: v.priority },
-        { label: "Dates", value: v.startDate || v.endDate ? `${date(v.startDate)} → ${date(v.endDate)}` : "— → —" },
-        { label: "Project manager", value: v.manager },
-        { label: "Department", value: v.manager ? PEOPLE[v.manager]?.department : "—" },
-        { label: "Lead developer", value: v.leadDeveloper },
-        { label: "QA lead", value: v.qaLead },
-        { label: "Members", value: team.length ? `${team.length} member${team.length > 1 ? "s" : ""}` : "—" },
-      ]}
-    />
-  );
-}
+const useLookup = (type: string) =>
+  useQuery({
+    queryKey: ["pm-lookup", type],
+    queryFn: async ({ signal }) => (await getAssetMasterDropdowns(type, 0, signal)).map((i) => ({ id: String(i.id), name: i.name })),
+  });
 
-/** Create project: details, dates and status, leadership and team, with a review of the choices beside the form (static data for now). */
 export function CreateProjectPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const form = useForm<CreateProjectForm>({ resolver: zodResolver(createProjectSchema), defaultValues: emptyProject(CURRENT_USER), mode: "onTouched" });
-  const { control, handleSubmit, setValue, setError, getValues } = form;
-  const name = useWatch({ control, name: "name" });
-  const team = useWatch({ control, name: "team" });
-  const [addOpen, setAddOpen] = useState(false);
+  const { control, handleSubmit, formState, setValue } = useForm<CreateProjectForm>({ resolver: zodResolver(createProjectSchema), defaultValues: emptyProject(), mode: "onTouched" });
+  const { fields, append, remove } = useFieldArray({ control, name: "teamMembers" });
+  const v = useWatch({ control });
+
+  const entities = useLookup("EntityName");
+  const designations = useLookup("Designation");
+
+  const clients = useQuery({
+  queryKey: ["pm-clients", v.entityId],
+  enabled: !!v.entityId,
+  queryFn: async ({ signal }) => (await getClients(Number(v.entityId), signal)).map((c) => ({ id: String(c.id), name: c.name })),
+});
+ const users = useQuery({
+  queryKey: ["pm-users"],
+  queryFn: async () => {
+    const body: any = await getActiveEmployees();
+    const rows: { entityId: number; name: string }[] = body?.result?.[0]?.employees ?? [];
+    return rows.map((e) => ({ id: String(e.entityId), name: e.name }));
+  },
+});
+  // A client belongs to one entity, so changing the entity clears the client.
+  useEffect(() => setValue("clientId", ""), [v.entityId, setValue]);
+
+  const byId = (list: { id: string; name: string }[] = []) => list.map((i) => ({ value: i.id, label: i.name }));
 
   const create = handleSubmit(
-    async (values) => {
-      const id = (values.id || autoProjectId(values.name)).toUpperCase();
-      if (staticProjectIdTaken(id)) {
-        setError("id", { message: `The ID ${id} is already used.` });
-        return;
+    async (f) => {
+      try {
+        await createProject({
+          name: f.name.trim(),
+          code: (f.code || autoProjectId(f.name)).toUpperCase(),
+          description: f.description,
+          entityId: Number(f.entityId),
+          objectives: f.objectives,
+          tags: f.tags.join(","),
+          priority: f.priority,
+          clientId: Number(f.clientId),
+          status: f.status,
+          startDate: f.startDate!,
+          dueDate: f.dueDate!,
+          teamMembers: f.teamMembers.map((m) => ({
+            userId: Number(m.userId),
+            designation: Number(m.designation),
+            startDate: m.startDate!,
+            endDate: m.endDate!,
+            allocation: Number(m.allocation),
+          })),
+        });
+        await queryClient.invalidateQueries({ queryKey: ["pm-projects"] });
+        appToast.success("Project created", { description: f.name });
+        navigate(LIST_PATH);
+      } catch (error) {
+        appToast.error("Failed to create project", { description: error instanceof ApiError ? (error.detail ?? error.message) : error instanceof Error ? error.message : "Project creation failed." });
       }
-      addStaticProject({
-        id,
-        name: values.name.trim(),
-        manager: values.manager ?? CURRENT_USER,
-        status: values.status,
-        priority: values.priority,
-        health: "Not measured",
-        startDate: values.startDate ?? "",
-        endDate: values.endDate ?? "",
-        tags: values.tags,
-        leadDeveloper: values.leadDeveloper ?? "",
-        qaLead: values.qaLead ?? "",
-        members: values.team,
-      }, { description: values.description, objectives: values.objectives, healthCheckedAt: "—" });
-      await queryClient.invalidateQueries({ queryKey: ["pm-projects"] });
-      appToast.warning("Preview created", { description: "Not saved to the backend or shown in the project list." });
-      navigate(LIST_PATH);
     },
     () => appToast.warning("Please fix the highlighted fields", { id: "project-invalid" }),
   );
 
-  const taken = [getValues("manager"), getValues("leadDeveloper"), getValues("qaLead"), ...team].filter((n): n is string => !!n);
+  const half = { base: 12, sm: 6 } as const;
+  const third = { base: 12, sm: 4 } as const;
 
   return (
     <AppPageContainer width="wide">
-      <AppPageHeader title="Create project" subtitle="Leaders and team members become project members. The project ID is generated from the name if you leave it empty." backHref={LIST_PATH} backLabel="Back to projects" />
+      <AppPageHeader title="Create project" subtitle="The project code is generated from the name if you leave it empty." backHref={LIST_PATH} backLabel="Back to projects" />
       <RequirePermission permission="pm.projects.write">
-        <AppNote variant="amber">This form is a preview. Projects created here are not saved to the backend and will not appear in the project list.</AppNote>
         <form noValidate onSubmit={(e) => void create(e)}>
           <AppGrid columns={12}>
             <AppGridItem span={{ base: 12, xl: 8 }}>
               <AppStack gap="md">
-                <AppPanel title="Details" subtitle="Name, purpose and tags" headingLevel={2}>
+                <AppPanel title="Details" headingLevel={2}>
                   <AppGrid columns={12}>
-                    <AppGridItem span={{ base: 12, sm: 8 }}>
-                      <FormTextField control={control} name="name" inputType="text" label="Project name" placeholder="e.g. Atlas Platform" required />
-                    </AppGridItem>
-                    <AppGridItem span={{ base: 12, sm: 4 }}>
-                      <FormTextField control={control} name="id" inputType="text" label="Project ID" placeholder={autoProjectId(name) || "Auto"} maxLength={6} helperText="e.g. ATL. Fixed after creation." />
-                    </AppGridItem>
+                    <AppGridItem span={half}><FormSelect control={control} name="entityId" label="Entity Name" options={byId(entities.data)} placeholder="Select" required /></AppGridItem>
+                    <AppGridItem span={half}><FormSelect control={control} name="clientId" label="Client Name" options={byId(clients.data)} placeholder="Select" searchable required /></AppGridItem>
+                    <AppGridItem span={half}><FormTextField control={control} name="name" inputType="text" label="Project name" required /></AppGridItem>
+                    <AppGridItem span={half}><FormTextField control={control} name="code" inputType="text" label="Project code" placeholder={autoProjectId(v.name ?? "") || "Auto"} maxLength={20} /></AppGridItem>
+                    <AppGridItem span={fieldColumns.full}><FormTextField control={control} name="description" inputType="multiline" minRows={3} label="Description" /></AppGridItem>
+                    <AppGridItem span={fieldColumns.full}><FormTextField control={control} name="objectives" inputType="multiline" minRows={3} label="Objectives" /></AppGridItem>
                     <AppGridItem span={fieldColumns.full}>
-                      <FormTextField control={control} name="description" inputType="multiline" minRows={3} label="Description" placeholder="What is this project about?" />
-                    </AppGridItem>
-                    <AppGridItem span={fieldColumns.full}>
-                      <FormTextField control={control} name="objectives" inputType="multiline" minRows={3} label="Objectives" placeholder="What should it achieve?" />
-                    </AppGridItem>
-                    <AppGridItem span={fieldColumns.full}>
-                      <Controller control={control} name="tags" render={({ field }) => <AppTagInput label="Tags" value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} placeholder="Type a tag and press Enter" helperText="Press Enter after each tag." />} />
+                      <Controller control={control} name="tags" render={({ field }) => <AppTagInput label="Tags" value={field.value} onValueChange={field.onChange} onBlur={field.onBlur} placeholder="Type a tag and press Enter" />} />
                     </AppGridItem>
                   </AppGrid>
                 </AppPanel>
 
-                <AppPanel title="Dates and status" subtitle="Priority, status and timeline" headingLevel={2}>
+                <AppPanel title="Dates and status" headingLevel={2}>
                   <AppGrid columns={12}>
-                    <AppGridItem span={{ base: 12, sm: 6, xl: 3 }}>
-                      <FormSelect control={control} name="priority" label="Priority" options={options(PROJECT_PRIORITIES)} />
-                    </AppGridItem>
-                    <AppGridItem span={{ base: 12, sm: 6, xl: 3 }}>
-                      <FormSelect control={control} name="status" label="Status" options={options(PROJECT_STATUSES)} />
-                    </AppGridItem>
-                    <AppGridItem span={{ base: 12, sm: 6, xl: 3 }}>
-                      <FormDateField control={control} name="startDate" label="Start date" clearable />
-                    </AppGridItem>
-                    <AppGridItem span={{ base: 12, sm: 6, xl: 3 }}>
-                      <FormDateField control={control} name="endDate" label="Target end date" clearable />
-                    </AppGridItem>
-                  </AppGrid>
-                </AppPanel>
-
-                <AppPanel title="Leadership" subtitle="The project belongs to the project manager’s department." headingLevel={2}>
-                  <AppGrid columns={12}>
-                    <AppGridItem span={fieldColumns.third}>
-                      <FormSelect control={control} name="manager" label="Project manager" options={people} placeholder="Select" searchable required />
-                    </AppGridItem>
-                    <AppGridItem span={fieldColumns.third}>
-                      <FormSelect control={control} name="leadDeveloper" label="Lead developer" options={people} placeholder="Select" searchable clearable />
-                    </AppGridItem>
-                    <AppGridItem span={fieldColumns.third}>
-                      <FormSelect control={control} name="qaLead" label="QA lead" options={people} placeholder="Select" searchable clearable />
-                    </AppGridItem>
+                    <AppGridItem span={half}><FormSelect control={control} name="priority" label="Priority" options={options(PROJECT_PRIORITIES)} /></AppGridItem>
+                    <AppGridItem span={half}><FormSelect control={control} name="status" label="Status" options={options(PROJECT_STATUSES)} /></AppGridItem>
+                    <AppGridItem span={half}><FormDateField control={control} name="startDate" label="Start date" required /></AppGridItem>
+                    <AppGridItem span={half}><FormDateField control={control} name="dueDate" label="Due date" required /></AppGridItem>
                   </AppGrid>
                 </AppPanel>
 
                 <AppPanel
                   title="Team"
-                  subtitle="Members can also be added later on the Team tab."
                   headingLevel={2}
-                  headerActions={
-                    <AppButton variant="ghost" startIcon={<CirclePlus aria-hidden="true" />} onClick={() => setAddOpen(true)}>
-                      Add member
-                    </AppButton>
-                  }
+                  headerActions={<AppButton variant="ghost" startIcon={<CirclePlus aria-hidden="true" />} onClick={() => append(emptyMember())}>Add member</AppButton>}
                 >
-                  {team.length ? (
+                  {fields.length ? (
                     <AppStack gap="md">
-                      {team.map((member) => (
-                        <AppStack key={member} direction="row" gap="sm" align="center" justify="between">
-                          <AppStack direction="row" gap="sm" align="center">
-                            <AppAvatar name={member} size="sm" decorative />
-                            <AppStack gap="sm">
-                              <AppText variant="strong">{member}</AppText>
-                              <AppText variant="muted">
-                                {PEOPLE[member]?.role} · {PEOPLE[member]?.department}
-                              </AppText>
-                            </AppStack>
-                          </AppStack>
-                          <AppButton iconOnly size="sm" variant="ghost" ariaLabel={`Remove ${member}`} onClick={() => setValue("team", team.filter((m) => m !== member), { shouldDirty: true })}>
-                            <Trash2 aria-hidden="true" />
-                          </AppButton>
-                        </AppStack>
+                      {fields.map((row, i) => (
+                        <AppGrid key={row.id} columns={12}>
+                          <AppGridItem span={third}><FormSelect control={control} name={`teamMembers.${i}.userId`} label="Team (user name)" options={byId(users.data)} placeholder="Select" searchable required /></AppGridItem>
+                          <AppGridItem span={third}><FormSelect control={control} name={`teamMembers.${i}.designation`} label="Designation" options={byId(designations.data)} placeholder="Select" required /></AppGridItem>
+                          <AppGridItem span={third}><FormTextField control={control} name={`teamMembers.${i}.allocation`} inputType="text" label="Allocation %" required /></AppGridItem>
+                          <AppGridItem span={third}><FormDateField control={control} name={`teamMembers.${i}.startDate`} label="Start date" required /></AppGridItem>
+                          <AppGridItem span={third}><FormDateField control={control} name={`teamMembers.${i}.endDate`} label="End date" required /></AppGridItem>
+                          <AppGridItem span={third}>
+                            <AppButton variant="ghost" startIcon={<Trash2 aria-hidden="true" />} onClick={() => remove(i)}>Remove</AppButton>
+                          </AppGridItem>
+                        </AppGrid>
                       ))}
                     </AppStack>
                   ) : (
-                    <AppText variant="muted">No other members yet.</AppText>
+                    <AppText variant="muted">No team members yet.</AppText>
                   )}
                 </AppPanel>
 
                 <AppActionsBar>
-                  <AppButton variant="outline" href={LIST_PATH}>
-                    Cancel
-                  </AppButton>
-                  <AppButton type="submit" startIcon={<Check aria-hidden="true" />}>
-                    Create project
-                  </AppButton>
+                  <AppButton variant="outline" href={LIST_PATH}>Cancel</AppButton>
+                  <AppButton type="submit" disabled={formState.isSubmitting} startIcon={<Check aria-hidden="true" />}>Create project</AppButton>
                 </AppActionsBar>
               </AppStack>
             </AppGridItem>
             <AppGridItem span={{ base: 12, xl: 4 }}>
-              <AppPanel title="Review" subtitle="The budget is set by finance after the project is created." headingLevel={2}>
-                <Review control={control} />
+              <AppPanel title="Review" headingLevel={2}>
+                <AppKeyValue
+                  columns="always"
+                  labelWidth={120}
+                  items={[
+                    { label: "Entity", value: entities.data?.find((e) => e.id === v.entityId)?.name ?? "—" },
+                    { label: "Client", value: clients.data?.find((c) => c.id === v.clientId)?.name ?? "—" },
+                    { label: "Project", value: v.name || "—" },
+                    { label: "Status", value: v.status },
+                    { label: "Priority", value: v.priority },
+                    { label: "Start date", value: v.startDate || "—" },
+                    { label: "Due date", value: v.dueDate || "—" },
+                    { label: "Members", value: fields.length || "—" },
+                  ]}
+                />
               </AppPanel>
             </AppGridItem>
           </AppGrid>
         </form>
       </RequirePermission>
-      <AddMemberDialog open={addOpen} onOpenChange={setAddOpen} taken={taken} onAdd={(names) => setValue("team", [...team, ...names], { shouldDirty: true })} />
     </AppPageContainer>
   );
 }

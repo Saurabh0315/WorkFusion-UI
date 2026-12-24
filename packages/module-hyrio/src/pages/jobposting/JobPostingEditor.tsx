@@ -5,8 +5,7 @@ import { Check } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
-import { saveStaticJobPosting, USE_STATIC_JOB_DATA } from "./staticData";
-import { jobPostingSchema, toPayload, type JobPostingForm } from "./schema";
+import { jobPostingSchema, toApiPayload, toPayload, type JobPostingForm } from "./schema";
 import { useLookup } from "./useLookup";
 
 const LIST_PATH = "/hyrio/job-postings";
@@ -35,9 +34,9 @@ export function JobPostingEditor({ initial, initialId, jobCode }: { initial: Job
       setSaving(true);
       try {
         const entityId = Number(initialId ?? 0) || 0;
-        const body = toPayload(values, entityId, jobCode ?? null);
-        if (USE_STATIC_JOB_DATA) saveStaticJobPosting(values, entityId, jobCode ?? null);
-        const res = USE_STATIC_JOB_DATA ? undefined : initialId ? await updateJobPosting<{ statusCode?: number; message?: string }>(initialId, body) : await addJobPosting<{ statusCode?: number; message?: string }>(body);
+        const res = initialId
+          ? await updateJobPosting<{ statusCode?: number; message?: string }>(initialId, toPayload(values, entityId, jobCode ?? null))
+          : await addJobPosting<{ statusCode?: number; message?: string }>(toApiPayload(values));
         if (res && typeof res === "object" && res.statusCode !== undefined && res.statusCode !== 200) {
           appToast.error("The job post was not saved", { id: "job-save-failed", description: res.message });
           return;
@@ -93,6 +92,10 @@ export function JobPostingEditor({ initial, initialId, jobCode }: { initial: Job
 
         <AppPanel title="Job description" subtitle="What the candidate will do and needs" headingLevel={2}>
           <FormTextField control={control} name="jobDescription" inputType="multiline" minRows={6} maxRows={20} maxLength={5000} label="Job Description" placeholder="Enter Job Description" required />
+          <AppGrid columns={12}>
+            <AppGridItem span={fieldColumns.half}><FormTextField control={control} name="rolesAndResponsibilities" inputType="multiline" minRows={3} maxRows={12} maxLength={5000} label="Roles and Responsibilities" placeholder="Enter Roles and Responsibilities" /></AppGridItem>
+            <AppGridItem span={fieldColumns.half}><FormTextField control={control} name="projectRequirements" inputType="multiline" minRows={3} maxRows={12} maxLength={5000} label="Project Requirements" placeholder="Enter Project Requirements" /></AppGridItem>
+          </AppGrid>
         </AppPanel>
 
         <AppPanel>

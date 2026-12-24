@@ -24,6 +24,7 @@ export const hyrioModule: ModuleManifest = {
     { path: "candidates/:id/edit", lazy: async () => ({ Component: (await import("./pages/candidate/edit/CandidateEditPage")).CandidateEditPage }) },
     { path: "job-postings", lazy: async () => ({ Component: (await import("./pages/jobposting/list/JobPostingsPage")).JobPostingsPage }) },
     { path: "job-postings/new", lazy: async () => ({ Component: (await import("./pages/jobposting/add/JobPostingAddPage")).JobPostingAddPage }) },
+    { path: "job-postings/:id/candidates", lazy: async () => ({ Component: (await import("./pages/jobposting/matching/MatchingCandidatesPage")).MatchingCandidatesPage }) },
     { path: "job-postings/:id/edit", lazy: async () => ({ Component: (await import("./pages/jobposting/edit/JobPostingEditPage")).JobPostingEditPage }) },
     { path: "interviews", lazy: async () => ({ Component: (await import("./pages/InterviewsPage")).InterviewsPage }) },
     { path: "employees", loader: ({ request }) => redirect(`/config/settings/users${new URL(request.url).search}`), element: null },

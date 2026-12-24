@@ -1,24 +1,10 @@
-import { AppBadge, AppPageContainer, AppPageHeader, AppSearchInput, AppStack, FormatDataType, useConfirm, useUiToast, type AppTableColumn } from "@techraq/ui-react";
+import { AppBadge, AppButton, AppPageContainer, AppPageHeader, AppSearchInput, AppStack, FormatDataType, useConfirm, useUiToast, type AppTableColumn } from "@techraq/ui-react";
 import { apiDelete, apiPost, DataTable, RequirePermission, useHasPermission, type PagedResult } from "@techraq-platform/platform";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { useSearchParams } from "react-router";
-
-/** One employee, as the API's EmployeeListDto serialises it. */
-interface EmployeeSummary {
-  entityId: number;
-  id: string;
-  employeeId: string | null;
-  name: string;
-  email: string;
-  departmentId: number | null;
-  departmentName: string | null;
-  designationId: number | null;
-  designationName: string | null;
-  roleId: number;
-  roleName: string | null;
-  joinedOn: string;
-  isActive: boolean;
-}
+import type { EmployeeSummary } from "../model";
+import { EmployeeForm } from "./EmployeeForm";
 
 interface CommandResult<T> {
   isSuccess: boolean;
@@ -85,6 +71,7 @@ async function fetchEmployees(search: string, page: number, pageSize: number, so
 
 export function EmployeesPage() {
   const [params, setParams] = useSearchParams();
+  const [editor, setEditor] = useState<{ employee: EmployeeSummary | null } | null>(null);
   const canViewSettings = useHasPermission("config.settings.read");
   const canReadEmployees = useHasPermission("hyrio.employees.read");
   const canWrite = useHasPermission("hyrio.employees.write");
@@ -133,13 +120,13 @@ export function EmployeesPage() {
   const paged = {
     state: { page, pageSize, search, sort },
     update: (patch: { search?: string }) => setQuery({ search: patch.search?.trim() ?? search, page: null }),
-    query: searchTooShort ? { data: undefined, error: null, isPending: false, refetch: query.refetch } : query,
+    query: searchTooShort ? { ...query, error: null, isPending: false } : query,
     server: {
-      totalCount: searchTooShort ? 0 : query.data?.totalCount ?? 0,
-      page,
-      pageSize,
+      totalCount: query.data?.totalCount ?? 0,
+      page: query.isPlaceholderData ? query.data?.page ?? page : page,
+      pageSize: query.isPlaceholderData ? query.data?.pageSize ?? pageSize : pageSize,
       sort,
-      stale: !searchTooShort && query.isPlaceholderData,
+      stale: searchTooShort || query.isPlaceholderData,
       onPageChange: (next: number) => setQuery({ page: String(next) }),
       onPageSizeChange: (next: number) => setQuery({ pageSize: String(next), page: null }),
       onSortChange: (next: { id: string; desc: boolean } | undefined) =>
@@ -153,7 +140,10 @@ export function EmployeesPage() {
       <RequirePermission permission="config.settings.read">
         <RequirePermission permission="hyrio.employees.read">
           <AppStack gap="md">
-            <AppSearchInput label="Search employees" hideLabel placeholder="Search by name, email, code or role" defaultValue={search} onSearch={(text) => paged.update({ search: text })} width="md" />
+            <AppStack direction="row" justify="between" align="center" wrap>
+              <AppSearchInput label="Search employees" hideLabel placeholder="Search by name, email, code or role" defaultValue={search} onSearch={(text) => paged.update({ search: text })} width="md" />
+              <AppButton disabledReason={canWrite ? undefined : "You do not have permission to add users."} onClick={() => setEditor({ employee: null })}>Add user</AppButton>
+            </AppStack>
             <DataTable<EmployeeSummary>
               id="employees"
               label="User Management"
@@ -163,7 +153,7 @@ export function EmployeesPage() {
               getRowId={(e) => e.id}
               getRowLabel={(e) => e.name}
               actions={(e) => [
-                { id: "edit", label: `Edit ${e.name}`, kind: "edit", disabledReason: "Employee editing is not available yet." },
+                { id: "edit", label: `Edit ${e.name}`, kind: "edit", disabledReason: canWrite ? undefined : "You do not have permission to edit users.", onSelect: () => setEditor({ employee: e }) },
                 {
                   id: "delete",
                   label: `Delete ${e.name}`,
@@ -183,6 +173,7 @@ export function EmployeesPage() {
               ]}
               emptyState={searchTooShort ? null : { title: "No employees match", description: "Try another search." }}
             />
+            {editor && <EmployeeForm employee={editor.employee} onClose={() => setEditor(null)} />}
           </AppStack>
         </RequirePermission>
       </RequirePermission>

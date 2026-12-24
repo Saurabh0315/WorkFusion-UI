@@ -4,13 +4,6 @@
   color: inherit;
   font-size: 14px;
 }
-.wf-rbac-note {
-  padding: 12px 16px;
-  background: #eef5ff;
-  color: #234d80;
-  border-radius: 8px;
-  margin-bottom: 16px;
-}
 .wf-rbac-layout {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
@@ -132,9 +125,33 @@
 .wf-rbac select {
   max-width: 150px;
 }
-.wf-rbac-help {
+.wf-permission-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.wf-permission-pagination > span {
   font-size: 12px;
-  margin-top: 14px !important;
+  opacity: 0.75;
+}
+.wf-rbac .wf-permission-pagination button {
+  padding: 4px 8px;
+}
+.wf-rbac .wf-permission-pagination button[aria-current="page"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.wf-rbac .wf-permission-pagination select {
+  width: 64px;
+  max-width: none;
+  box-sizing: border-box;
+  padding: 4px 28px 4px 8px;
 }
 .wf-rbac-footer {
   justify-content: flex-end;
@@ -273,6 +290,12 @@
   color: var(--accent);
 }
 .wf-role-dialog {
+  position: fixed;
+  inset: 0;
+  height: fit-content;
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  margin: auto;
   width: min(420px, calc(100% - 32px));
   box-sizing: border-box;
   border: 1px solid var(--line);

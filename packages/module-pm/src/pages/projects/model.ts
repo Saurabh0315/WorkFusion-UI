@@ -45,6 +45,7 @@ export const healthTone: Record<ProjectHealth, Tone> = { "Not measured": "mute",
 export interface Project {
   id: string;
   name: string;
+  entityName: string;
   manager: string;
   department: string;
   status: ProjectStatus;

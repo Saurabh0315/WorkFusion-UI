@@ -1,601 +1,594 @@
-import { useEffect, useRef, useState } from "react";
-import { AppPageContainer, AppPageHeader } from "@techraq/ui-react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AppPageContainer, AppPageHeader, AppPagination } from "@techraq/ui-react";
 import {
+  ApiError,
+  appToast,
+  createRole,
+  getAllModules,
+  getAllRolePermissions,
+  getAllRoles,
+  getRoleDetails,
   RequirePermission,
+  updateRole,
+  updateRolePermission,
+  upsertRolePermission,
   useHasPermission,
+  type RoleDto,
+  type RolePermissionDto,
 } from "@techraq-platform/platform";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import "./RolesPage.css";
 
-const initialRoles = [
-  "Employee (base role)",
-  "CEO / Director",
-  "Product Owner / Product Manager",
-  "Project Manager",
-  "CTO / VP Engineering",
-  "DevOps / SRE",
-  "Finance Manager",
-  "Tech Lead / Architect",
-  "QA Lead / Test Manager",
-  "Accounts Executive",
-  "HR Manager",
-  "Developer",
-  "UI/UX Designer",
-  "HR Executive / Recruiter",
-  "Intern / Trainee",
-  "Senior Manager / Delivery Head",
-  "Scrum Master",
-  "Automation Engineer",
-  "Contractor / Vendor",
-  "Client / Stakeholder",
-  "IT Support / Helpdesk",
-  "Security / Compliance Officer",
-  "IT Administrator (Super Admin)",
-  "Business Analyst",
-  "QA Engineer / Tester",
-  "Senior Developer",
-];
-type Role = string;
-const initialResources = [
-  "All Projects",
-  "Resources",
-  "Candidates",
-  "Job Postings",
-  "Interviews",
-  "Employees",
-  "Assets",
-  "Repair History",
-  "Users",
-] as const;
-type Resource = string;
-const actions = ["View", "Add", "Edit", "Delete", "Export"] as const;
-type Action = (typeof actions)[number];
-const scopes = ["None", "Own", "Department", "Organization"] as const;
-type Scope = (typeof scopes)[number];
-type Grant = Record<Action, boolean> & { scope: Scope };
-type Matrix = Record<Role, Record<Resource, Grant>>;
-const empty = (): Grant => ({
-  View: false,
-  Add: false,
-  Edit: false,
-  Delete: false,
-  Export: false,
-  scope: "None",
-});
-function initial(): Matrix {
-  const matrix = Object.fromEntries(
-    initialRoles.map((role) => [
-      role,
-      Object.fromEntries(
-        initialResources.map((resource) => [resource, empty()]),
-      ),
-    ]),
-  ) as Matrix;
-  // matrix.CEO.Employee = { ...empty(), View: true, scope: "Organization" };
-  return matrix;
-}
-
-const storageKey = "workfusion.infra.role-permissions.v1";
-
-type RoleSettings = {
-  resources: string[];
-  matrix: Matrix;
+const permissionActions = ["View", "Add", "Edit", "Delete", "Export"] as const;
+const dataScopes = ["None", "Own", "All"] as const;
+const moduleAliases: Record<string, string> = {
+  "all projects": "all project",
+  resources: "resource",
+  candidates: "candidate",
+  "job postings": "job posting",
+  interviews: "interview",
+  employees: "employee",
+  assets: "asset",
+  users: "user",
 };
 
-type LoadedRoleSettings = {
-  settings: RoleSettings;
-  message: string;
-};
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+interface RoleForm {
+  roleId: number | null;
+  name: string;
+  description: string;
 }
 
-function isSafeKey(value: string): boolean {
-  return !["__proto__", "constructor", "prototype"].includes(
-    value.toLowerCase(),
-  );
+interface PermissionUpdate {
+  id: number | null;
+  roleId: number;
+  module: string;
+  permission: string;
+  permissionLevel: number;
+  access: number;
+  dataScope: string | null;
 }
 
-function isNonEmptyStringArray(value: unknown): value is string[] {
-  return (
-    Array.isArray(value) &&
-    value.length > 0 &&
-    value.every(
-      (item) =>
-        typeof item === "string" && item.trim().length > 0 && isSafeKey(item),
-    ) &&
-    new Set(value).size === value.length
-  );
+interface PermissionUpdateBatch {
+  roleId: number;
+  updates: PermissionUpdate[];
 }
 
-function isGrant(value: unknown): value is Grant {
-  return (
-    isRecord(value) &&
-    actions.every((action) => typeof value[action] === "boolean") &&
-    typeof value.scope === "string" &&
-    scopes.some((scope) => scope === value.scope)
-  );
+interface UnassignedPermissionDraft {
+  module: string;
+  action: string;
 }
 
-function defaultRoleSettings(): RoleSettings {
-  return { resources: [...initialResources], matrix: initial() };
+function getErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.detail) return error.detail;
+  return error instanceof Error ? error.message : fallback;
 }
 
-function loadRoleSettings(): LoadedRoleSettings {
-  const defaults = defaultRoleSettings();
-  let serialized: string | null;
-  try {
-    serialized = window.localStorage.getItem(storageKey);
-  } catch (error) {
-    if (error instanceof DOMException) {
-      return {
-        settings: defaults,
-        message: "Browser storage is unavailable; role changes cannot be saved.",
-      };
-    }
-    throw error;
-  }
-  if (serialized === null) return { settings: defaults, message: "" };
+function normalizeScope(scope: string | null): string {
+  return dataScopes.find((option) => option.toLowerCase() === scope?.toLowerCase()) ?? "None";
+}
 
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(serialized);
-  } catch (error) {
-    if (error instanceof SyntaxError) {
-      return {
-        settings: defaults,
-        message: "Saved role data is invalid; default roles are shown.",
-      };
-    }
-    throw error;
-  }
-
-  if (
-    !isRecord(parsed) ||
-    !isNonEmptyStringArray(parsed.resources) ||
-    !isRecord(parsed.matrix)
-  ) {
-    return {
-      settings: defaults,
-      message: "Saved role data is invalid; default roles are shown.",
-    };
-  }
-
-  const roleEntries: Array<[Role, Record<Resource, Grant>]> = [];
-  for (const [role, roleResources] of Object.entries(parsed.matrix)) {
-    if (
-      !role.trim() ||
-      !isSafeKey(role) ||
-      !isRecord(roleResources) ||
-      Object.keys(roleResources).length !== parsed.resources.length
-    ) {
-      return {
-        settings: defaults,
-        message: "Saved role data is invalid; default roles are shown.",
-      };
-    }
-    const grantEntries: Array<[Resource, Grant]> = [];
-    for (const resource of parsed.resources) {
-      const grant = roleResources[resource];
-      if (!isGrant(grant)) {
-        return {
-          settings: defaults,
-          message: "Saved role data is invalid; default roles are shown.",
-        };
-      }
-      grantEntries.push([resource, grant]);
-    }
-    roleEntries.push([
-      role,
-      Object.fromEntries(grantEntries) as Record<Resource, Grant>,
-    ]);
-  }
-
-  if (roleEntries.length === 0) {
-    return {
-      settings: defaults,
-      message: "Saved role data is invalid; default roles are shown.",
-    };
-  }
-
-  return {
-    settings: {
-      resources: parsed.resources,
-      matrix: Object.fromEntries(roleEntries) as Matrix,
-    },
-    message: "",
-  };
+function normalizeModuleName(module: string): string {
+  const normalized = module.trim().toLowerCase().replace(/\s+/g, " ");
+  return moduleAliases[normalized] ?? normalized;
 }
 
 export function RolesPage() {
+  const canRead = useHasPermission("infra.roles.read");
   const canManageRoles = useHasPermission("infra.roles.manage");
-  const [loadedSettings] = useState(loadRoleSettings);
-  const [resources, setResources] = useState(loadedSettings.settings.resources);
-  const [savedResources, setSavedResources] = useState(
-    loadedSettings.settings.resources,
-  );
-  const [role, setRole] = useState<Role>(
-    Object.keys(loadedSettings.settings.matrix)[0],
-  );
-  const [saved, setSaved] = useState(loadedSettings.settings.matrix);
-  const [draft, setDraft] = useState(loadedSettings.settings.matrix);
+  const queryClient = useQueryClient();
+  const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
-  const [message, setMessage] = useState(loadedSettings.message);
-  const roles = Object.keys(draft);
-  const [creating, setCreating] = useState(false);
-  const [name, setName] = useState("");
-  const [error, setError] = useState("");
-  const [editing, setEditing] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (creating && canManageRoles && dialog && !dialog.open)
-      dialog.showModal();
-    else if ((!creating || !canManageRoles) && dialog?.open) dialog.close();
-  }, [creating, canManageRoles]);
-  function editRole(r: string) {
-    if (!canManageRoles) return;
-    setEditing(r);
-    setName(r);
-    setCreating(true);
-    setError("");
-  }
-  function createRole() {
-    if (!canManageRoles) return;
-    const clean = name.trim();
-    if (
-      !clean ||
-      roles.some(
-        (r) => r !== editing && r.toLowerCase() === clean.toLowerCase(),
-      ) ||
-      ["__proto__", "constructor", "prototype"].includes(clean.toLowerCase())
-    ) {
-      setError("Enter a unique, valid role name.");
-      return;
-    }
-    if (editing) {
-      setDraft((prev) =>
-        Object.fromEntries(
-          Object.entries(prev).map(([key, grants]) => [
-            key === editing ? clean : key,
-            grants,
-          ]),
-        ),
-      );
-    } else {
-      setDraft((prev) => ({
-        ...prev,
-        [clean]: Object.fromEntries(
-          resources.map((r) => [r, empty()]),
-        ) as Record<Resource, Grant>,
+  const [permissionPage, setPermissionPage] = useState(1);
+  const [permissionPageSize, setPermissionPageSize] = useState(10);
+  const [message, setMessage] = useState("");
+  const [roleDialogOpen, setRoleDialogOpen] = useState(false);
+  const [roleForm, setRoleForm] = useState<RoleForm>({ roleId: null, name: "", description: "" });
+  const [permissionLevelDraft, setPermissionLevelDraft] = useState<Record<number, number>>({});
+  const [scopeDraft, setScopeDraft] = useState<Record<string, string>>({});
+  const [unassignedPermissionDraft, setUnassignedPermissionDraft] = useState<Record<string, UnassignedPermissionDraft>>({});
+  const roleDialogRef = useRef<HTMLDialogElement>(null);
+
+  const roles = useQuery({
+    queryKey: ["pm-roles"],
+    queryFn: ({ signal }) => getAllRoles(signal),
+    enabled: canRead,
+  });
+  const modules = useQuery({
+    queryKey: ["pm-role-modules"],
+    queryFn: ({ signal }) => getAllModules(signal),
+    enabled: canRead,
+  });
+  const allPermissions = useQuery({
+    queryKey: ["pm-role-permissions"],
+    queryFn: ({ signal }) => getAllRolePermissions(signal),
+    enabled: canRead,
+  });
+  const selectedRole = useQuery({
+    queryKey: ["pm-role", selectedRoleId],
+    queryFn: ({ signal }) => {
+      if (selectedRoleId === null) throw new Error("Select a role to load its details.");
+      return getRoleDetails(selectedRoleId, signal);
+    },
+    enabled: canRead && selectedRoleId !== null,
+  });
+
+  const saveRole = useMutation({
+    mutationFn: async (form: RoleForm) => {
+      const request = { name: form.name.trim(), description: form.description.trim() };
+      return form.roleId === null
+        ? createRole(request)
+        : updateRole(form.roleId, request);
+    },
+    onSuccess: (savedRole, form) => {
+      void queryClient.invalidateQueries({ queryKey: ["pm-roles"] });
+      void queryClient.invalidateQueries({ queryKey: ["pm-role", savedRole.roleId] });
+      setSelectedRoleId(savedRole.roleId);
+      setRoleDialogOpen(false);
+      if (form.roleId === null) {
+        setMessage("");
+        appToast.success("Role created.");
+      } else {
+        setMessage("Role updated.");
+      }
+    },
+    onError: (error) => setMessage(getErrorMessage(error, "Couldn't save the role.")),
+  });
+
+  const savePermissions = useMutation({
+    mutationFn: async ({ updates }: PermissionUpdateBatch) => {
+      const results = await Promise.allSettled(updates.map(async (permission) => {
+        const request = {
+          roleId: permission.roleId,
+          module: permission.module,
+          permission: permission.permission,
+          permissionLevel: permission.permissionLevel,
+          access: permission.access,
+          dataScope: permission.dataScope,
+        };
+        if (permission.id === null) await upsertRolePermission(request);
+        else await updateRolePermission(permission.id, request);
       }));
-    }
-    setEditing(null);
-    setRole(clean);
-    setName("");
-    setCreating(false);
-    setError("");
-    setMessage("");
-  }
-  const changes =
-    Object.keys(saved).filter((r) => !roles.includes(r)).length +
-    roles.reduce(
-      (n, r) =>
-        n +
-        resources.filter(
-          (d) => JSON.stringify(saved[r]?.[d]) !== JSON.stringify(draft[r][d]),
-        ).length,
-      0,
+      const failures = results.filter((result) => result.status === "rejected");
+      if (failures.length > 0) {
+        const firstFailure = failures[0];
+        const reason = firstFailure.status === "rejected"
+          ? getErrorMessage(firstFailure.reason, "The request failed.")
+          : "The request failed.";
+        throw new Error(`${failures.length} of ${updates.length} permission changes failed. ${reason}`);
+      }
+    },
+    onSuccess: async (_result, { roleId }) => {
+      setPermissionLevelDraft({});
+      setScopeDraft({});
+      setUnassignedPermissionDraft({});
+      setMessage("");
+      appToast.success("Permission changes saved.");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["pm-role-permissions"] }),
+        queryClient.invalidateQueries({ queryKey: ["pm-role", roleId] }),
+      ]);
+    },
+    onError: async (error, { roleId }) => {
+      setUnassignedPermissionDraft({});
+      setMessage(getErrorMessage(error, "Some permission changes may not have been saved. Reload the role and check the values."));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["pm-role-permissions"] }),
+        queryClient.invalidateQueries({ queryKey: ["pm-role", roleId] }),
+      ]);
+    },
+  });
+
+  useEffect(() => {
+    if (selectedRoleId !== null || !roles.data || !allPermissions.data) return;
+    const roleWithPermissions = roles.data.find((role) =>
+      allPermissions.data.some((permission) => permission.roleId === role.roleId),
     );
-  function update(resource: Resource, grant: Grant) {
-    if (!canManageRoles) return;
-    setDraft((prev) => ({
-      ...prev,
-      [role]: { ...prev[role], [resource]: grant },
-    }));
-    setMessage("");
-  }
-  function toggle(resource: Resource, action: Action) {
-    if (!canManageRoles) return;
-    const next = {
-      ...draft[role][resource],
-      [action]: !draft[role][resource][action],
-    };
-    const hasOtherPermission = actions.some((a) => a !== "View" && next[a]);
-    if (action === "View") {
-      if (hasOtherPermission) return;
-    } else {
-      next.View = hasOtherPermission;
-    }
-    if (!next.View) next.scope = "None";
-    else if (next.scope === "None") next.scope = "Own";
-    update(resource, next);
+    const initialRole = roleWithPermissions ?? roles.data[0];
+    if (initialRole) setSelectedRoleId(initialRole.roleId);
+  }, [roles.data, allPermissions.data, selectedRoleId]);
+
+  useEffect(() => {
+    setPermissionLevelDraft({});
+    setScopeDraft({});
+    setUnassignedPermissionDraft({});
+  }, [selectedRoleId]);
+
+  useEffect(() => {
+    const dialog = roleDialogRef.current;
+    if (roleDialogOpen && canManageRoles && dialog && !dialog.open) dialog.showModal();
+    else if ((!roleDialogOpen || !canManageRoles) && dialog?.open) dialog.close();
+  }, [roleDialogOpen, canManageRoles]);
+
+  const rolesList = roles.data ?? [];
+  const rolePermissions = selectedRole.data?.permissions ?? [];
+  const roleLoadError = roles.error ?? modules.error ?? allPermissions.error;
+  const moduleNames = Array.from(new Set(
+    (modules.data ?? [])
+      .filter((item) => item.page?.trim())
+      .sort((left, right) => left.id - right.id)
+      .map((item) => item.page.trim()),
+  ));
+  const moduleCount = moduleNames.length;
+  const filteredModules = moduleNames.filter((module) =>
+    module.toLowerCase().includes(search.toLowerCase()),
+  );
+  const permissionPageCount = Math.max(1, Math.ceil(filteredModules.length / permissionPageSize));
+  const currentPermissionPage = Math.min(permissionPage, permissionPageCount);
+  const permissionFrom = filteredModules.length === 0
+    ? 0
+    : (currentPermissionPage - 1) * permissionPageSize + 1;
+  const permissionTo = Math.min(currentPermissionPage * permissionPageSize, filteredModules.length);
+  const visibleModules = filteredModules.slice(permissionFrom - 1, permissionTo);
+  const changedAssignedPermissions: PermissionUpdate[] = rolePermissions.flatMap((permission) => {
+    const permissionLevel = permissionLevelDraft[permission.id] ?? permission.permissionLevel;
+    const module = normalizeModuleName(permission.module);
+    const dataScope = scopeDraft[module] ?? permission.dataScope;
+    return permissionLevel !== permission.permissionLevel || dataScope !== permission.dataScope
+      ? [{
+          id: permission.id,
+          roleId: permission.roleId,
+          module: permission.module,
+          permission: permission.permission,
+          permissionLevel,
+          access: permission.access,
+          dataScope,
+        }]
+      : [];
+  });
+  const changedUnassignedPermissions: PermissionUpdate[] = selectedRoleId === null
+    ? []
+    : Object.values(unassignedPermissionDraft).map(({ module, action }) => {
+        const modulePermissions = rolePermissions.filter(
+          (permission) => normalizeModuleName(permission.module) === normalizeModuleName(module),
+        );
+        const modulePermission = modulePermissions[0];
+        return {
+          id: null,
+          roleId: selectedRoleId,
+          module: modulePermission?.module ?? module,
+          permission: action,
+          permissionLevel: 1,
+          access: modulePermission?.access ?? 0,
+          dataScope: scopeDraft[normalizeModuleName(module)] ??
+            (modulePermission ? normalizeScope(modulePermission.dataScope) : "None"),
+        };
+      });
+  const changedEmptyModuleScopes: PermissionUpdate[] = selectedRoleId === null
+    ? []
+    : moduleNames.flatMap((module) => {
+        const dataScope = scopeDraft[normalizeModuleName(module)];
+        const hasPermissions = rolePermissions.some(
+          (permission) => normalizeModuleName(permission.module) === normalizeModuleName(module),
+        );
+        if (!dataScope || dataScope === "None" || hasPermissions) return [];
+
+        return permissionActions
+          .filter((action) => !unassignedPermissionDraft[`${module.toLowerCase()}::${action.toLowerCase()}`])
+          .map((action) => ({
+            id: null,
+            roleId: selectedRoleId,
+            module,
+            permission: action,
+            permissionLevel: 0,
+            access: 0,
+            dataScope,
+          }));
+      });
+  const changedPermissions = [
+    ...changedAssignedPermissions,
+    ...changedUnassignedPermissions,
+    ...changedEmptyModuleScopes,
+  ];
+  function matchingPermissions(module: string, action: string): RolePermissionDto[] {
+    return rolePermissions.filter((permission) =>
+      normalizeModuleName(permission.module) === normalizeModuleName(module) &&
+      permission.permission.toLowerCase() === action.toLowerCase(),
+    );
   }
 
-  function saveChanges() {
+  function changePermissionLevel(module: string, action: string, permissionLevel: number) {
+    const matching = matchingPermissions(module, action);
     if (!canManageRoles) return;
-    try {
-      window.localStorage.setItem(
-        storageKey,
-        JSON.stringify({ resources, matrix: draft }),
-      );
-    } catch (error) {
-      if (error instanceof DOMException) {
-        setMessage("Could not save roles to this browser. Check storage and retry.");
-        return;
-      }
-      throw error;
+    if (matching.length === 0) {
+      const key = `${module.toLowerCase()}::${action.toLowerCase()}`;
+      setUnassignedPermissionDraft((current) => {
+        const next = { ...current };
+        if (permissionLevel === 1) next[key] = { module, action };
+        else delete next[key];
+        return next;
+      });
+      setMessage("");
+      return;
     }
-    setSavedResources([...resources]);
-    setSaved(draft);
-    setMessage("Changes saved in this browser.");
+    setPermissionLevelDraft((current) => {
+      const next = { ...current };
+      for (const permission of matching) next[permission.id] = permissionLevel;
+      return next;
+    });
+    setMessage("");
+  }
+
+  function scopeForModule(module: string): string {
+    const draftScope = scopeDraft[normalizeModuleName(module)];
+    if (draftScope) return draftScope;
+
+    const scopes = new Set(
+      rolePermissions
+        .filter((permission) => normalizeModuleName(permission.module) === normalizeModuleName(module))
+        .map((permission) => normalizeScope(permission.dataScope)),
+    );
+    return scopes.size === 0 ? "None" : scopes.size === 1 ? Array.from(scopes)[0] : "Mixed";
+  }
+
+  function changeScope(module: string, scope: string) {
+    if (!canManageRoles) return;
+    setScopeDraft((current) => {
+      return { ...current, [normalizeModuleName(module)]: scope };
+    });
+    setMessage("");
+  }
+
+  function openRoleDialog(role?: RoleDto) {
+    setRoleForm({
+      roleId: role?.roleId ?? null,
+      name: role?.name ?? "",
+      description: role?.description ?? "",
+    });
+    setMessage("");
+    setRoleDialogOpen(true);
+  }
+
+  function submitRole(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canManageRoles) return;
+    if (!roleForm.name.trim()) {
+      setMessage("Enter a role name.");
+      return;
+    }
+    saveRole.mutate(roleForm);
+  }
+
+  function submitPermissionChanges() {
+    if (!canManageRoles || selectedRoleId === null || changedPermissions.length === 0) return;
+    savePermissions.mutate({ roleId: selectedRoleId, updates: changedPermissions });
+  }
+
+  function revertPermissionChanges() {
+    setPermissionLevelDraft({});
+    setScopeDraft({});
+    setUnassignedPermissionDraft({});
+    setMessage("Unsaved permission changes reverted.");
   }
 
   return (
     <RequirePermission permission="infra.roles.read">
       <AppPageContainer width="wide">
-        <AppPageHeader title="Roles & Permissions" />
+        <AppPageHeader title="Roles & Permissions" subtitle="Manage roles and their permission assignments." />
         <div className="wf-rbac">
-          <div className="wf-rbac-note">
-            {canManageRoles ? "Role management access" : "Read-only access"}
-          </div>
           <div className="wf-rbac-stats">
             <div>
               <span>Total roles</span>
-              <strong>{roles.length}</strong>
+              <strong>{roles.data?.length ?? 0}</strong>
             </div>
             <div>
-              <span>Permission types</span>
-              <strong>{actions.length}</strong>
+              <span>Permission assignments</span>
+              <strong>{allPermissions.data?.length ?? 0}</strong>
             </div>
             <div>
               <span>Data modules</span>
-              <strong>{resources.length}</strong>
+              <strong>{moduleCount}</strong>
             </div>
           </div>
+
           <dialog
-            ref={dialogRef}
+            ref={roleDialogRef}
             className="wf-role-dialog"
             aria-labelledby="wf-role-title"
-            onCancel={() => {
-              setCreating(false);
-              setEditing(null);
-            }}
+            onCancel={() => setRoleDialogOpen(false)}
           >
             <div className="wf-dialog-heading">
-              <h3 id="wf-role-title">
-                {editing ? `Edit ${editing}` : "Create role"}
-              </h3>
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={() => {
-                  setCreating(false);
-                  setEditing(null);
-                }}
-              >
-                ×
-              </button>
+              <h3 id="wf-role-title">{roleForm.roleId === null ? "Create role" : "Edit role"}</h3>
+              <button type="button" aria-label="Close" onClick={() => setRoleDialogOpen(false)}>×</button>
             </div>
-            {canManageRoles && creating && (
-              <form
-                className="wf-rbac-form"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  createRole();
-                }}
-              >
-                <label>
-                  Role name
-                  <input
-                    required
-                    maxLength={60}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </label>
-                {error && <span role="alert">{error}</span>}
-                <div className="wf-dialog-actions">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCreating(false);
-                      setEditing(null);
-                    }}
-                  >
-                    Cancel
-                  </button>
-                  <button className="primary" type="submit">
-                    {editing ? "Save role" : "Create role"}
-                  </button>
-                </div>
-              </form>
-            )}
+            <form className="wf-rbac-form" onSubmit={submitRole}>
+              <label>
+                Role name
+                <input required value={roleForm.name} onChange={(event) => setRoleForm({ ...roleForm, name: event.target.value })} />
+              </label>
+              <label>
+                Description
+                <input value={roleForm.description} onChange={(event) => setRoleForm({ ...roleForm, description: event.target.value })} />
+              </label>
+              {saveRole.error ? <span role="alert">{getErrorMessage(saveRole.error, "Couldn't save the role.")}</span> : null}
+              <div className="wf-dialog-actions">
+                <button type="button" onClick={() => setRoleDialogOpen(false)}>Cancel</button>
+                <button className="primary" type="submit" disabled={saveRole.isPending}>
+                  {saveRole.isPending ? "Saving…" : roleForm.roleId === null ? "Create role" : "Save role"}
+                </button>
+              </div>
+            </form>
           </dialog>
+
+          {roleLoadError ? (
+            <div className="wf-role-confirm" role="alert">
+              <span>{getErrorMessage(roleLoadError, "Couldn't load roles, modules, and permissions.")}</span>
+              <button type="button" onClick={() => { void roles.refetch(); void modules.refetch(); void allPermissions.refetch(); }}>Retry</button>
+            </div>
+          ) : null}
+
           <div className="wf-rbac-layout">
             <aside className="wf-rbac-panel">
               <div className="wf-rbac-rolehead">
                 <h3>Roles</h3>
-                {canManageRoles && (
-                  <button
-                    type="button"
-                    className="primary"
-                    onClick={() => {
-                      setCreating((v) => !v);
-                      setEditing(null);
-                      setName("");
-                      setError("");
-                    }}
-                  >
-                    {creating ? "Cancel" : "+ Create"}
-                  </button>
-                )}
+                {canManageRoles ? <button type="button" className="primary" onClick={() => openRoleDialog()}>+ Create</button> : null}
               </div>
               <p>Select a role to configure access.</p>
-              {roles.map((r) => (
-                <div className="wf-role-row" key={r}>
+              {roles.isPending ? <p>Loading roles…</p> : null}
+              {rolesList.map((role) => (
+                <div className="wf-role-row" key={role.roleId}>
                   <button
                     type="button"
-                    aria-pressed={role === r}
-                    className={role === r ? "selected" : ""}
-                    onClick={() => {
-                      setRole(r);
-                      setMessage("");
-                    }}
+                    aria-pressed={selectedRoleId === role.roleId}
+                    className={selectedRoleId === role.roleId ? "selected" : ""}
+                    disabled={savePermissions.isPending}
+                    onClick={() => { setSelectedRoleId(role.roleId); setMessage(""); }}
                   >
-                    <div>{r}</div>
-                    {/* <span>
-                      {resources.filter((d) => draft[r][d].View).length} modules
-                    </span> */}
+                    <div>{role.name}</div>
+                    {/* {role.isSystem ? <span>System</span> : null} */}
                   </button>
-                  {canManageRoles && (
+                  {canManageRoles ? (
                     <button
                       type="button"
                       className="wf-role-pencil"
-                      title={`Edit ${r}`}
-                      aria-label={`Edit ${r}`}
-                      onClick={() => editRole(r)}
+                      title={`Edit ${role.name}`}
+                      aria-label={`Edit ${role.name}`}
+                      onClick={() => openRoleDialog(role)}
                     >
-                      <svg
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L9 17l-4 1 1-4z" />
-                      </svg>
+                      <span aria-hidden="true">✎</span>
                     </button>
-                  )}
+                  ) : null}
                 </div>
               ))}
+              {!roles.isPending && !roles.error && rolesList.length === 0 ? <p>No roles found.</p> : null}
             </aside>
+
             <section className="wf-rbac-panel wf-rbac-main">
               <div className="wf-rbac-top">
                 <div>
-                  <h3>{role} permissions</h3>
+                  <h3>{selectedRole.data ? `${selectedRole.data.role.name} permissions` : "Role permissions"}</h3>
+                  {selectedRole.data?.role.description ? <p>{selectedRole.data.role.description}</p> : null}
                 </div>
-                <span className="wf-rbac-tag">
-                  {resources.filter((d) => draft[role][d].View).length}{" "}
-                  accessible modules
-                </span>
               </div>
               <div className="wf-rbac-toolbar">
                 <input
                   aria-label="Search data modules"
                   placeholder="Search data modules..."
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setPermissionPage(1);
+                  }}
                 />
                 <span>
-                  {changes
-                    ? `${changes} unsaved change(s)`
+                  {changedPermissions.length
+                    ? `${changedPermissions.length} unsaved change(s)`
                     : "No unsaved changes"}
                 </span>
               </div>
-              <div className="wf-rbac-scroll">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Data / Module</th>
-                      {actions.map((a) => (
-                        <th key={a}>{a}</th>
-                      ))}
-                      <th>Data scope</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {resources
-                      .filter((d) =>
-                        d.toLowerCase().includes(search.toLowerCase()),
-                      )
-                      .map((d) => {
-                        const g = draft[role][d];
-                        return (
-                          <tr
-                            key={d}
-                            className={
-                              JSON.stringify(g) !==
-                              JSON.stringify(saved[role]?.[d])
-                                ? "changed"
-                                : ""
-                            }
-                          >
-                            <th scope="row">{d}</th>
-                            {actions.map((a) => (
-                              <td key={a}>
-                                <input
-                                  type="checkbox"
-                                  aria-label={`${role} ${d} ${a}`}
-                                  checked={g[a]}
-                                  disabled={
-                                    !canManageRoles ||
-                                    (a === "View" &&
-                                      actions.some(
-                                        (other) => other !== "View" && g[other],
-                                      ))
-                                  }
-                                  onChange={() => toggle(d, a)}
-                                />
-                              </td>
-                            ))}
-                            <td>
-                              <select
-                                aria-label={`${d} data scope`}
-                                value={g.scope}
-                                disabled={!canManageRoles}
-                                onChange={(e) => {
-                                  const scope = e.target.value as Scope;
-                                  update(
-                                    d,
-                                    scope === "None"
-                                      ? empty()
-                                      : { ...g, View: true, scope },
+              {selectedRoleId === null ? <p>Select a role to view its permissions.</p> : null}
+              {modules.isPending ? <p>Loading data modules…</p> : null}
+              {selectedRole.isPending ? <p>Loading permissions…</p> : null}
+              {selectedRole.error ? (
+                <div className="wf-role-confirm" role="alert">
+                  <span>{getErrorMessage(selectedRole.error, "Couldn't load this role.")}</span>
+                  <button type="button" onClick={() => void selectedRole.refetch()}>Retry</button>
+                </div>
+              ) : null}
+              {selectedRole.data ? (
+                <>
+                  <div className="wf-rbac-scroll">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th scope="col">Data / Module</th>
+                          {permissionActions.map((action) => <th scope="col" key={action}>{action}</th>)}
+                          <th scope="col">Data scope</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visibleModules.map((module) => {
+                            const currentScope = scopeForModule(module);
+                            return (
+                              <tr key={module}>
+                                <th scope="row">{module}</th>
+                                {permissionActions.map((action) => {
+                                  const matching = matchingPermissions(module, action);
+                                  const draftKey = `${module.toLowerCase()}::${action.toLowerCase()}`;
+                                  const checked = matching.length > 0
+                                    ? matching.some(
+                                        (permission) => Number(permissionLevelDraft[permission.id] ?? permission.permissionLevel) === 1,
+                                      )
+                                    : Boolean(unassignedPermissionDraft[draftKey]);
+                                  return (
+                                    <td key={action}>
+                                      <input
+                                        type="checkbox"
+                                        aria-label={`${selectedRole.data.role.name} ${module} ${action}`}
+                                        checked={checked}
+                                        disabled={!canManageRoles || savePermissions.isPending}
+                                        onChange={(event) => changePermissionLevel(module, action, event.currentTarget.checked ? 1 : 0)}
+                                      />
+                                    </td>
                                   );
-                                }}
-                              >
-                                {scopes.map((s) => (
-                                  <option key={s}>{s}</option>
-                                ))}
-                              </select>
+                                })}
+                                <td>
+                                  <select
+                                    aria-label={`${module} data scope`}
+                                    value={currentScope}
+                                    disabled={!canManageRoles || savePermissions.isPending}
+                                    onChange={(event) => changeScope(module, event.target.value)}
+                                  >
+                                    {currentScope === "Mixed" ? <option value="Mixed" disabled>Mixed</option> : null}
+                                    {dataScopes.map((scope) => <option key={scope} value={scope}>{scope}</option>)}
+                                  </select>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        {filteredModules.length === 0 && modules.data ? (
+                          <tr>
+                            <td colSpan={7}>
+                              {moduleNames.length === 0 ? "No data modules available." : "No modules match your search."}
                             </td>
                           </tr>
-                        );
-                      })}
-                  </tbody>
-                </table>
-              </div>
-              <div className="wf-rbac-footer">
-                <span role="status">{message}</span>
-                <button
-                  type="button"
-                  disabled={!canManageRoles || !changes}
-                  onClick={() => {
-                    if (!canManageRoles) return;
-                    setResources(savedResources);
-                    setDraft(saved);
-                    if (!Object.prototype.hasOwnProperty.call(saved, role))
-                      setRole(Object.keys(saved)[0]);
-                    setCreating(false);
-                    setEditing(null);
-                    setMessage("Changes reverted.");
-                  }}
-                >
-                  Revert
-                </button>
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={!canManageRoles || !changes}
-                  onClick={saveChanges}
-                >
-                  Save changes{changes ? ` (${changes})` : ""}
-                </button>
-              </div>
+                        ) : null}
+                      </tbody>
+                    </table>
+                  </div>
+                  {filteredModules.length > 0 ? (
+                    <div className="wf-permission-pagination">
+                      <span>
+                        Showing {permissionFrom}–{permissionTo} of {filteredModules.length.toLocaleString()} modules
+                      </span>
+                      <AppPagination
+                        id="infra-role-permissions-pager"
+                        label="Permission modules pages"
+                        page={currentPermissionPage}
+                        pageCount={permissionPageCount}
+                        onPageChange={setPermissionPage}
+                        pageSize={permissionPageSize}
+                        pageSizeOptions={[10, 25, 50]}
+                        onPageSizeChange={(size) => {
+                          setPermissionPageSize(size);
+                          setPermissionPage(1);
+                        }}
+                        pageSizeLabel="Rows per page"
+                        siblingCount={1}
+                        boundaryCount={1}
+                      />
+                    </div>
+                  ) : null}
+                  <div className="wf-rbac-footer">
+                    <span role="status">{message}</span>
+                    <button
+                      type="button"
+                      disabled={!canManageRoles || changedPermissions.length === 0 || savePermissions.isPending}
+                      onClick={revertPermissionChanges}
+                    >
+                      Revert
+                    </button>
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={!canManageRoles || changedPermissions.length === 0 || savePermissions.isPending}
+                      onClick={submitPermissionChanges}
+                    >
+                      {savePermissions.isPending ? "Saving…" : `Save changes${changedPermissions.length ? ` (${changedPermissions.length})` : ""}`}
+                    </button>
+                  </div>
+                </>
+              ) : null}
+              {message && !selectedRole.data ? <p role="status">{message}</p> : null}
             </section>
           </div>
         </div>

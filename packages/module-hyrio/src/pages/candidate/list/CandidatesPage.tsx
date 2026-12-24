@@ -1,5 +1,5 @@
 import { AppBadge, AppLink, AppButton, AppPageContainer, AppPageHeader, AppSearchInput, AppStack, type AppTableColumn } from "@techraq/ui-react";
-import { DataTable, getCandidateslist, RequirePermission, useHasPermission, type usePagedQuery } from "@techraq-platform/platform";
+import { ApiError, appToast, ConfirmDialog, DataTable, deleteCandidate, getCandidateslist, RequirePermission, useHasPermission, type usePagedQuery } from "@techraq-platform/platform";
 import { CirclePlus, FileUp, Filter, RefreshCw } from "lucide-react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -76,6 +76,7 @@ export function CandidatesPage() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
+  const [deleting, setDeleting] = useState<CandidateListRow | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -95,7 +96,7 @@ export function CandidatesPage() {
   const query = useQuery({
     queryKey: ["hyrio-candidates", page, pageSize, filters],
     queryFn: async () => {
-      const result = await getCandidateslist<CandidateApiRow>({
+      const result:any = await getCandidateslist<CandidateApiRow>({
         pageNumber: page,
         pageSize :pageSize,
         globalsearchtext: filters.search.trim(),
@@ -200,7 +201,14 @@ export function CandidatesPage() {
             getRowId={(r) => r.id}
             density="comfortable"
             getRowLabel={(r) => r.name}
-            actions={canWrite ? (r) => [{ id: "edit", label: `Edit ${r.name}`, kind: "edit", href: `/hyrio/candidates/${r.id}/edit` }] : undefined}
+            actions={
+              canWrite
+                ? (r) => [
+                    { id: "edit", label: `Edit ${r.name}`, kind: "edit", href: `/hyrio/candidates/${r.id}/edit` },
+                    { id: "delete", label: `Deactivate ${r.name}`, kind: "delete", onSelect: () => setDeleting(r) },
+                  ]
+                : undefined
+            }
             emptyState={{ title: "No candidates found", description: "Try another search or clear the filters." }}
           />
         </AppStack>
@@ -212,6 +220,26 @@ export function CandidatesPage() {
           const next = new URLSearchParams(params);
           next.delete("view");
           setParams(next, { replace: true });
+        }}
+      />
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title={`Deactivate ${deleting?.name ?? ""}?`}
+        message="This deactivates the candidate."
+        tone="danger"
+        confirmLabel="Deactivate"
+        onConfirm={async () => {
+          if (!deleting) return;
+          try {
+            await deleteCandidate(deleting.id);
+            appToast.success("Candidate deactivated", { description: deleting.name });
+            setDeleting(null);
+            await query.refetch();
+          } catch (error) {
+            const errorMsg = error instanceof ApiError ? (error.detail ?? error.message) : error instanceof Error ? error.message : "Try again.";
+            appToast.error("Failed to deactivate candidate", { description: errorMsg });
+          }
         }}
       />
       <BulkUploadDialog open={uploadOpen} onOpenChange={setUploadOpen} />

@@ -1,130 +1,72 @@
-import { AppBadge, AppButton, AppLink, AppNote, AppPageContainer, AppPageHeader, AppSearchInput, AppStack, AppTagGroup, AppText, FormatDataType, type AppTableColumn } from "@techraq/ui-react";
-import { appToast, DataTable, getProjects, RequirePermission, useHasPermission } from "@techraq-platform/platform";
+import { AppBadge, AppButton, AppLink, AppPageContainer, AppPageHeader, AppSearchInput, AppStack, AppTagGroup, FormatDataType, type AppTableColumn } from "@techraq/ui-react";
+import { DataTable, getAssetMasterDropdowns, getProjects, RequirePermission, useHasPermission, type ProjectDto, type usePagedQuery } from "@techraq-platform/platform";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowDown, ArrowUp, CirclePlus, Filter } from "lucide-react";
+import { CirclePlus, Filter } from "lucide-react";
 import { useState } from "react";
-import { PROJECT_PRIORITIES, PROJECT_STATUSES, statusTone, type ProjectListItem, type ProjectPriority } from "./model";
+import { statusTone, type ProjectStatus } from "./model";
 import { activeProjectFilterCount, emptyProjectFilters, ProjectFilters, type ProjectFilterValues } from "./ProjectFilters";
 
-const priorityTone = { Low: "mute", Medium: "info", High: "warn", Critical: "bad" } as const;
-const isPriority = (value: string): value is ProjectPriority => PROJECT_PRIORITIES.some((priority) => priority === value);
-const projectStatusTone = (value: string) => {
-  const known = PROJECT_STATUSES.find((status) => status === value);
-  return known ? statusTone[known] : "info";
-};
-
-const columns: AppTableColumn<ProjectListItem>[] = [
-  {
-    id: "name",
-    header: "Project",
-    accessorKey: "name",
-    minSize: 260,
-    cell: ({ row }) => (
-      <AppStack direction="row" gap="sm" align="center">
-        <AppBadge tone="info">{row.original.code}</AppBadge>
-        <div className="flex flex-col leading-tight">
-          <AppLink href={`/pm/projects/PREVIEW-${row.original.projectId}?${new URLSearchParams({ name: row.original.name, code: row.original.code })}`} variant="quiet">
-            {row.original.name}
-          </AppLink>
-          <AppText variant="muted">{row.original.tags || "—"}</AppText>
-        </div>
-      </AppStack>
-    ),
-  },
-  {
-    id: "manager",
-    header: "Manager",
-    minSize: 190,
-    enableSorting: false,
-    cell: () => "—",
-  },
-  { id: "department", header: "Department", minSize: 160, enableSorting: false, cell: () => "—" },
-  { id: "status", header: "Status", accessorKey: "status", minSize: 130, enableSorting: false, cell: ({ row }) => <AppBadge tone={projectStatusTone(row.original.status)} dot>{row.original.status}</AppBadge> },
-  {
-    id: "priority",
-    header: "Priority",
-    accessorKey: "priority",
-    minSize: 120,
-    cell: ({ row }) => (
-      <AppBadge tone={isPriority(row.original.priority) ? priorityTone[row.original.priority] : "mute"} icon={row.original.priority === "Low" ? <ArrowDown aria-hidden="true" /> : <ArrowUp aria-hidden="true" />}>
-        {row.original.priority}
-      </AppBadge>
-    ),
-  },
-  { id: "health", header: "Health", minSize: 130, enableSorting: false, cell: () => "—" },
-  { id: "startDate", header: "Start", accessorKey: "startDate", format: FormatDataType.Date, minSize: 120 },
-  { id: "dueDate", header: "Target end", accessorKey: "dueDate", format: FormatDataType.Date, minSize: 120 },
+const columns: AppTableColumn<ProjectDto>[] = [
+  { id: "code", header: "Code", accessorKey: "code", enableSorting: false, minSize: 100 },
+  { id: "name", header: "Project name", accessorKey: "name", enableSorting: false, minSize: 240, cell: ({ row }) => <AppLink href={`/pm/projects/PREVIEW-${row.original.projectId}?${new URLSearchParams({ name: row.original.name, code: row.original.code })}`} variant="quiet">{row.original.name}</AppLink> },
+  { id: "entityName", header: "Entity name", accessorKey: "entityName", enableSorting: false, minSize: 140 },
+  { id: "clientName", header: "Client name", accessorKey: "clientName", enableSorting: false, minSize: 160 },
+  { id: "status", header: "Status", accessorKey: "status", enableSorting: false, minSize: 130, cell: ({ row }) => <AppBadge tone={statusTone[row.original.status as ProjectStatus] ?? "mute"} dot>{row.original.status}</AppBadge> },
+  { id: "priority", header: "Priority", accessorKey: "priority", enableSorting: false, minSize: 120 },
+  { id: "startDate", header: "Start date", accessorKey: "startDate", format: FormatDataType.Date, enableSorting: false, minSize: 120 },
+  { id: "dueDate", header: "Due date", accessorKey: "dueDate", format: FormatDataType.Date, enableSorting: false, minSize: 120 },
+  // Restore when the API fills teams.
+  // { id: "team", header: "Team", enableSorting: false, minSize: 90, cell: ({ row }) => row.original.teams?.length ?? 0 },
 ];
 
-const filterLabels = { status: "Status", priority: "Priority", health: "Health" } as const;
-type ProjectSort = { id: "name" | "priority" | "startDate" | "dueDate"; desc: boolean };
-const isSortId = (id: string): id is ProjectSort["id"] => ["name", "priority", "startDate", "dueDate"].includes(id);
+const filterLabels = { status: "Status" } as const;
+const defaultSort = { id: "name", desc: false };
 
-/** Projects: the server-paged list with search and status filtering. */
 export function ProjectsPage() {
   const canWrite = useHasPermission("pm.projects.write");
-  const canRead = useHasPermission("pm.projects.read");
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState<ProjectFilterValues>(emptyProjectFilters);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [sort, setSort] = useState<ProjectSort>();
 
+  // Names follow ProjectSearchRequest; pageNumber and pageSize come from PageQueryModel.
   const query = useQuery({
-    queryKey: ["pm-projects", search, filters.status, page, pageSize],
-    queryFn: ({ signal }) => getProjects<ProjectListItem>(page, pageSize, search, filters.status, signal),
+    queryKey: ["pm-projects", search, filters, page, pageSize],
+    queryFn: ({ signal }) => getProjects(pageSize, page, search, filters.status, signal),
     placeholderData: keepPreviousData,
-    enabled: canRead,
   });
 
-  const reset = () => setPage(1);
+  // The API returns entityId, so the name comes from the EntityName master list.
+  const entities = useQuery({ queryKey: ["pm-entity-names"], queryFn: ({ signal }) => getAssetMasterDropdowns("EntityName", 0, signal) });
+  const tableColumns: AppTableColumn<ProjectDto>[] = columns.map((c) =>
+    c.id === "entityName" ? { ...c, cell: ({ row }) => entities.data?.find((e) => Number(e.id) === row.original.entityId)?.name ?? "—" } : c,
+  );
+
   const applyFilters = (next: ProjectFilterValues) => {
-    if (next.health) {
-      appToast.warning("Health filtering is unavailable", { description: "The project list API does not provide health." });
-      return false;
-    }
-    reset();
+    setPage(1);
     setFilters(next);
-    return true;
   };
 
-  const totalCount = query.data?.totalCount ?? 0;
-  const visibleItems = query.data?.items.filter((project) => !filters.priority || project.priority === filters.priority);
-  if (visibleItems && sort) {
-    visibleItems.sort((a, b) => {
-      const comparison = sort.id === "priority" && isPriority(a.priority) && isPriority(b.priority)
-        ? PROJECT_PRIORITIES.indexOf(a.priority) - PROJECT_PRIORITIES.indexOf(b.priority)
-        : String(a[sort.id] ?? "").localeCompare(String(b[sort.id] ?? ""));
-      return sort.desc ? -comparison : comparison;
-    });
-  }
-  const visibleQuery = { ...query, data: query.data && visibleItems ? { ...query.data, items: visibleItems } : undefined };
   const paged = {
-    state: { page, pageSize, search, sort },
+    state: { page, pageSize, sort: defaultSort, search },
     update: (patch: { search?: string }) => {
-      reset();
+      setPage(1);
       setSearch(patch.search ?? search);
     },
-    query: visibleQuery,
+    query: query as unknown as ReturnType<typeof usePagedQuery<ProjectDto>>["query"],
     server: {
-      totalCount,
+      totalCount: query.data?.totalCount ?? 0,
       page,
       pageSize,
-      sort,
+      sort: defaultSort,
       stale: query.isPlaceholderData,
       onPageChange: setPage,
       onPageSizeChange: (size: number) => {
         setPageSize(size);
         setPage(1);
       },
-      onSortChange: (next: { id: string; desc: boolean } | undefined) => {
-        if (next && !isSortId(next.id)) {
-          appToast.warning("Sorting is unavailable for this column");
-          return;
-        }
-        setSort(next && isSortId(next.id) ? { id: next.id, desc: next.desc } : undefined);
-      },
+      onSortChange: () => {},
     },
   };
 
@@ -136,41 +78,25 @@ export function ProjectsPage() {
       <AppPageHeader
         title="Projects"
         subtitle="Projects you can see within your access scope."
-        actions={
-          canWrite ? (
-            <AppButton startIcon={<CirclePlus aria-hidden="true" />} href="/pm/projects/new">
-              Create project
-            </AppButton>
-          ) : undefined
-        }
+        actions={canWrite ? <AppButton startIcon={<CirclePlus aria-hidden="true" />} href="/pm/projects/new">Create project</AppButton> : undefined}
       />
       <RequirePermission permission="pm.projects.read">
         <AppStack gap="md">
-          <AppNote variant="amber">Project creation and most workspace sections are previews; milestones are connected to the API. Manager, department and health are not provided by the project list API. Sorting and priority filtering apply to the current page only; the total and pagination reflect the server results.</AppNote>
           <AppStack direction="row" gap="sm" align="center" wrap>
-            <AppSearchInput label="Search projects" hideLabel placeholder="Search by name, code or description" defaultValue={search} onSearch={(text) => paged.update({ search: text })} width="md" />
-            <AppButton variant="outline" startIcon={<Filter aria-hidden="true" />} badgeCount={count || undefined} onClick={() => setFiltersOpen(true)}>
-              {count ? `Filters · ${count}` : "Filters"}
-            </AppButton>
+            <AppSearchInput label="Search projects" hideLabel placeholder="Search by name or code" defaultValue={search} onSearch={(text) => paged.update({ search: text })} width="md" />
+            <AppButton variant="outline" startIcon={<Filter aria-hidden="true" />} badgeCount={count || undefined} onClick={() => setFiltersOpen(true)}>Filters</AppButton>
             {chips.length ? <AppTagGroup label="Applied filters" items={chips} onRemove={(key) => applyFilters({ ...filters, [key]: null })} /> : null}
-            {chips.length ? (
-              <AppButton variant="ghost" onClick={() => applyFilters(emptyProjectFilters)}>
-                Clear all
-              </AppButton>
-            ) : null}
           </AppStack>
-          <DataTable<ProjectListItem>
+          <DataTable<ProjectDto>
             id="pm-projects"
             label="Projects"
-            itemName={filters.priority ? "server results before page-only priority filtering" : "projects"}
-            columns={columns}
+            itemName="projects"
+            columns={tableColumns}
             paged={paged}
             getRowId={(p) => String(p.projectId)}
             getRowLabel={(p) => p.name}
             density="comfortable"
-            emptyState={filters.priority
-              ? { title: "No matching projects on this page", description: "Try another page or clear the priority filter." }
-              : { title: "No projects match these filters", description: "Try another search or clear the filters." }}
+            emptyState={{ title: "No projects found", description: "Try another search or clear the filters." }}
           />
         </AppStack>
       </RequirePermission>
