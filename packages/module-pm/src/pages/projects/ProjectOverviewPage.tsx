@@ -1,7 +1,7 @@
 import { AppAvatar, AppBadge, AppEmptyState, AppErrorState, AppLoadingState, AppNote, AppPageContainer, AppPageHeader, AppStack, AppTabs, AppText, useUiTime } from "@techraq/ui-react";
 import { RequirePermission, useHasPermission } from "@techraq-platform/platform";
 import { useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { type ReactNode } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { CURRENT_USER, healthTone, statusTone, type ProjectDetail } from "./model";
 import { addStaticProject, staticProjectById } from "./staticData";
@@ -14,6 +14,7 @@ import { SettingsTab } from "./workspace/SettingsTab";
 import type { TabProps } from "./workspace/tab";
 import { TeamTab } from "./workspace/TeamTab";
 import { useWorkspace } from "./workspace/useWorkspace";
+import { useRisks } from "./workspace/useRisks";
 
 const LIST_PATH = "/pm/projects";
 
@@ -30,21 +31,36 @@ const tabs: { id: string; label: string; render: (p: TabProps) => ReactNode }[] 
 function Workspace({ project: p, previewCode }: { project: ProjectDetail; previewCode: string | null }) {
   const { today } = useUiTime();
   const canWrite = useHasPermission("pm.projects.write");
-  const [tab, setTab] = useState("overview");
+  const [params, setParams] = useSearchParams();
+  const requestedTab = params.get("tab") ?? "overview";
+  const tab = tabs.find((entry) => entry.id === requestedTab)?.id ?? "overview";
+  const setTab = (nextTab: string) => {
+    if (nextTab === tab) return;
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (nextTab === "overview") next.delete("tab");
+      else next.set("tab", nextTab);
+      next.delete("action");
+      next.delete("itemId");
+      return next;
+    });
+  };
   const { ws, act } = useWorkspace(p, today());
 
   const canEdit = canWrite && !p.archived;
   const projectIdText = /^PREVIEW-(\d+)$/.exec(p.id)?.[1];
   const parsedProjectId = projectIdText ? Number(projectIdText) : null;
   const projectId = parsedProjectId && Number.isSafeInteger(parsedProjectId) && parsedProjectId > 0 ? parsedProjectId : null;
-  const props = ws ? { project: p, projectId, ws, act, today: today(), canEdit, canEditMilestones: canWrite, goTab: setTab } : null;
-  const badge = (id: string) => (!ws ? undefined : id === "team" ? ws.members.length : id === "risks" ? ws.risks.filter((r) => r.status !== "Closed").length : undefined);
+  const risks = useRisks(projectId);
+  const props = ws ? { project: p, projectId, ws, act, today: today(), canEdit, canEditMilestones: canWrite, canEditRisks: canWrite, goTab: setTab } : null;
+  const badge = (id: string) => (!ws ? undefined : id === "team" ? ws.members.length : id === "risks" && !risks.error ? risks.data?.length : undefined);
 
   return (
     <AppStack gap="md">
       <AppPageHeader title={p.name} subtitle={`Project ${previewCode || p.id}`} backHref={LIST_PATH} backLabel="Back to projects" />
-      <AppNote variant="amber">Milestones are connected to the backend for saved projects. Other workspace sections contain sample data and their changes are temporary.</AppNote>
-      {p.archived ? <AppNote variant="amber">The preview project is archived and read-only. Restore it from Settings. This does not affect backend milestones.</AppNote> : null}
+      <AppNote variant="amber">Milestones and risks & issues are connected to the backend for saved projects. Other workspace sections contain sample data and their changes are temporary.</AppNote>
+      {p.archived ? <AppNote variant="amber">The preview project is archived and read-only. Restore it from Settings. This does not affect backend milestones or risks & issues.</AppNote> : null}
+      {tab !== requestedTab ? <AppNote variant="amber">The requested project section was not found. Showing Overview.</AppNote> : null}
       <AppStack direction="row" gap="sm" align="center" wrap>
         <AppBadge tone={statusTone[p.status]} dot>{p.status}</AppBadge>
         <AppBadge tone={healthTone[p.health]} dot>{p.health}</AppBadge>

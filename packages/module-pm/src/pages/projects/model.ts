@@ -37,6 +37,47 @@ export interface MilestoneWrite {
   description: string | null;
 }
 
+export interface ProjectRisk {
+  riskId: number;
+  projectId: number;
+  type: string;
+  severity: string;
+  title: string;
+  description: string | null;
+  ownerId: number | null;
+  ownerName: string | null;
+  dueDate: string | null; // yyyy-MM-dd
+  mitigationPlan: string | null;
+  status: string;
+  createdAt: string;
+  createdBy: number;
+  modifiedAt: string | null;
+  modifiedBy: number | null;
+}
+
+export interface RiskWrite {
+  type: string;
+  severity: string;
+  title: string;
+  description: string | null;
+  ownerId: number | null;
+  dueDate: string | null;
+  mitigationPlan: string | null;
+  status: string;
+}
+
+export interface RiskFilters {
+  type: string | null;
+  severity: string | null;
+  status: string | null;
+  ownerId: number | null;
+}
+
+export interface RiskOwner {
+  entityId: number;
+  name: string;
+}
+
 /** The badge tone of each status and health value. */
 export const statusTone: Record<ProjectStatus, Tone> = { Planning: "info", "In progress": "accent", "On hold": "warn", Completed: "ok", Cancelled: "bad" };
 export const healthTone: Record<ProjectHealth, Tone> = { "Not measured": "mute", "On track": "ok", "At risk": "warn", "Off track": "bad" };

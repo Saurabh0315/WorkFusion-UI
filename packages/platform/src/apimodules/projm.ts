@@ -6,14 +6,14 @@ interface CommandResult<T> {
   result: T | null;
 }
 
-function requireMilestoneSuccess<T>(response: CommandResult<T>) {
-  if (!response.isSuccess) throw new Error(response.message || "The milestone request failed.");
+function requireCommandSuccess<T>(response: CommandResult<T>, resource = "milestone") {
+  if (!response.isSuccess) throw new Error(response.message || `The ${resource} request failed.`);
 }
 
 /** GET /pm/milestones?projectId=:id: all milestones for one project. */
 export async function getProjectMilestones<T>(projectId: number, signal?: AbortSignal): Promise<T[]> {
   const response = await apiGet<CommandResult<T[]>>(`/pm/milestones${toQueryString({ projectId })}`, signal);
-  requireMilestoneSuccess(response);
+  requireCommandSuccess(response);
   if (!Array.isArray(response.result)) throw new Error("The milestone list response is invalid.");
   return response.result;
 }
@@ -21,21 +21,69 @@ export async function getProjectMilestones<T>(projectId: number, signal?: AbortS
 /** GET /pm/milestones/:id: the latest values for a milestone. */
 export async function getMilestone<T>(id: number, signal?: AbortSignal): Promise<T> {
   const response = await apiGet<CommandResult<T>>(`/pm/milestones/${id}`, signal);
-  requireMilestoneSuccess(response);
+  requireCommandSuccess(response);
   if (response.result == null) throw new Error("The milestone response is invalid.");
   return response.result;
 }
 
 export async function createMilestone(body: unknown): Promise<void> {
-  requireMilestoneSuccess(await apiPost<CommandResult<never>>("/pm/milestones", body));
+  requireCommandSuccess(await apiPost<CommandResult<never>>("/pm/milestones", body));
 }
 
 export async function updateMilestone(id: number, body: unknown): Promise<void> {
-  requireMilestoneSuccess(await apiPut<CommandResult<never>>(`/pm/milestones/${id}`, body));
+  requireCommandSuccess(await apiPut<CommandResult<never>>(`/pm/milestones/${id}`, body));
 }
 
 export async function deleteMilestone(id: number): Promise<void> {
-  requireMilestoneSuccess(await apiDelete<CommandResult<never>>(`/pm/milestones/${id}`));
+  requireCommandSuccess(await apiDelete<CommandResult<never>>(`/pm/milestones/${id}`));
+}
+
+async function getRiskList<T>(path: string, signal?: AbortSignal): Promise<T[]> {
+  const response = await apiGet<CommandResult<T[]>>(path, signal);
+  requireCommandSuccess(response, "risk");
+  if (!Array.isArray(response.result)) throw new Error("The risk list response is invalid.");
+  return response.result;
+}
+
+export function getProjectRisks<T>(projectId: number, signal?: AbortSignal): Promise<T[]> {
+  return getRiskList<T>(`/pm/risks${toQueryString({ projectId })}`, signal);
+}
+
+export function searchProjectRisks<T>(projectId: number, searchText: string, signal?: AbortSignal): Promise<T[]> {
+  return getRiskList<T>(`/pm/risks/search${toQueryString({ projectId, searchText })}`, signal);
+}
+
+export function filterProjectRisks<T>(projectId: number, filters: { type: string | null; severity: string | null; status: string | null; ownerId: number | null }, signal?: AbortSignal): Promise<T[]> {
+  return getRiskList<T>(`/pm/risks/filter${toQueryString({ projectId, ...filters })}`, signal);
+}
+
+export async function getRisk<T>(id: number, signal?: AbortSignal): Promise<T> {
+  const response = await apiGet<CommandResult<T>>(`/pm/risks/${id}`, signal);
+  requireCommandSuccess(response, "risk");
+  if (response.result == null) throw new Error("The risk response is invalid.");
+  return response.result;
+}
+
+export async function createRisk(body: unknown): Promise<void> {
+  requireCommandSuccess(await apiPost<CommandResult<never>>("/pm/risks", body), "risk");
+}
+
+export async function updateRisk(id: number, body: unknown): Promise<void> {
+  requireCommandSuccess(await apiPut<CommandResult<never>>(`/pm/risks/${id}`, body), "risk");
+}
+
+export async function deleteRisk(id: number): Promise<void> {
+  requireCommandSuccess(await apiDelete<CommandResult<never>>(`/pm/risks/${id}`), "risk");
+}
+
+/** Active employee entity IDs are the owner IDs accepted by the risk API. */
+export async function getRiskOwners<T extends { entityId: number; name: string }>(signal?: AbortSignal): Promise<T[]> {
+  const response = await apiGet<CommandResult<{ employees: T[] }[]>>("/hyrio/Employees/GetActiveEmployees", signal);
+  requireCommandSuccess(response, "employee lookup");
+  if (!Array.isArray(response.result) || response.result.some((group) => !Array.isArray(group.employees))) throw new Error("The employee lookup response is invalid.");
+  const owners = response.result.flatMap((group) => group.employees);
+  if (owners.some((owner) => !Number.isSafeInteger(owner.entityId) || owner.entityId <= 0 || typeof owner.name !== "string")) throw new Error("The employee lookup contains an invalid owner.");
+  return owners;
 }
 
 export interface RoleDto {

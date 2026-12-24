@@ -3,15 +3,17 @@ import { Flag, TriangleAlert } from "lucide-react";
 import { SprintProgress, riskKindTone } from "./parts";
 import type { TabProps } from "./tab";
 import { milestoneDate, milestoneStatusTone, useMilestones } from "./useMilestones";
+import { riskCreatedAt, riskTone, useRisks } from "./useRisks";
 
 /** Overview: about, the current sprint, upcoming milestones, open risks, key facts and leadership. */
 export function OverviewTab({ project: p, projectId, ws, today, goTab }: TabProps) {
   const time = useUiTime();
   const milestones = useMilestones(projectId);
+  const risks = useRisks(projectId);
   const day = (d: string) => (d ? time.formatData(FormatDataType.Date, d) : "—");
   const sprint = ws.sprints.find((s) => s.status === "Active");
   const upcoming = (milestones.data ?? []).filter((m) => m.status !== "Completed").slice(0, 3);
-  const openRisks = ws.risks.filter((r) => r.status !== "Closed").slice(0, 3);
+  const openRisks = (risks.data ?? []).filter((risk) => risk.status !== "Closed").slice(0, 3);
   const leadership = [
     { role: "Project manager", name: p.manager },
     { role: "Lead developer", name: p.leadDeveloper },
@@ -85,22 +87,28 @@ export function OverviewTab({ project: p, projectId, ws, today, goTab }: TabProp
               </AppButton>
             }
           >
-            {openRisks.length ? (
+            {projectId === null ? (
+              <AppText variant="muted">Risks and issues are available only for projects saved in the backend.</AppText>
+            ) : risks.isPending ? (
+              <AppLoadingState label="Loading risks and issues" />
+            ) : risks.error ? (
+              <AppErrorState error={risks.error} onRetry={() => void risks.refetch()} />
+            ) : openRisks.length ? (
               <AppStack gap="md">
                 {openRisks.map((r) => (
-                  <AppStack key={r.id} direction="row" gap="sm" align="center" justify="between">
+                  <AppStack key={r.riskId} direction="row" gap="sm" align="center" justify="between">
                     <AppStack direction="row" gap="sm" align="center">
                       <TriangleAlert aria-hidden="true" />
                       <div className="flex flex-col leading-tight">
                         <AppText variant="strong">
-                          {r.kind}: {r.title}
+                          {r.type}: {r.title}
                         </AppText>
                         <AppText variant="muted">
-                          Owner: {r.owner} · raised {r.raised}
+                          Owner: {r.ownerName || (r.ownerId === null ? "Unassigned" : `Owner ${r.ownerId}`)} · raised {time.formatData(FormatDataType.DateTime, riskCreatedAt(r.createdAt))}
                         </AppText>
                       </div>
                     </AppStack>
-                    <AppBadge tone={riskKindTone[r.kind]}>{r.kind}</AppBadge>
+                    <AppBadge tone={riskTone(r.type, riskKindTone)}>{r.type}</AppBadge>
                   </AppStack>
                 ))}
               </AppStack>

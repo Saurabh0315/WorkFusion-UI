@@ -15,6 +15,8 @@ export interface TabProps {
   canEdit: boolean;
   /** Milestone writes must not depend on the preview project's simulated archive state. */
   canEditMilestones: boolean;
+  /** Risk writes must not depend on the preview project's simulated archive state. */
+  canEditRisks: boolean;
   /** Opens another tab by its id. */
   goTab: (id: string) => void;
 }

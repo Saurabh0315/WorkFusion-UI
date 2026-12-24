@@ -3,7 +3,7 @@ import { AppAlert, AppBadge, AppButton, AppDivider, AppEmptyState, AppErrorState
 import { ApiError, appToast, ConfirmDialog, createMilestone, deleteMilestone, fieldColumns, FormDateField, FormSelect, FormTextField, getMilestone, updateMilestone } from "@techraq-platform/platform";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, CirclePlus, SquarePen, Trash2 } from "lucide-react";
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import type { MilestoneWrite, ProjectMilestone } from "../model";
@@ -11,6 +11,7 @@ import { FormDialog, SectionHead, options } from "./parts";
 import type { TabProps } from "./tab";
 import { MILESTONE_STATUSES } from "./types";
 import { milestoneDate, milestoneKey, milestoneStatusTone, useMilestones } from "./useMilestones";
+import { useProjectAction } from "./useProjectAction";
 
 const schema = z.object({
   name: z.string().trim().min(1, "Enter the milestone name."),
@@ -67,40 +68,35 @@ export function MilestonesTab({ projectId, today, canEditMilestones }: TabProps)
   const time = useUiTime();
   const queryClient = useQueryClient();
   const query = useMilestones(projectId);
-  const [editing, setEditing] = useState<ProjectMilestone | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [deleting, setDeleting] = useState<ProjectMilestone | null>(null);
   const refresh = () => queryClient.invalidateQueries({ queryKey: milestoneKey(projectId) });
-
-  const loadEdit = useMutation({
-    mutationFn: async (id: number) => {
-      const milestone = await getMilestone<ProjectMilestone>(id);
-      if (milestone.projectId !== projectId || milestone.milestoneId !== id) throw new Error("The milestone does not belong to this project.");
-      return milestone;
-    },
-    onSuccess: (milestone) => {
-      save.reset();
-      setEditing(milestone);
-    },
-    onError: (error) => appToast.error("Couldn't load milestone", { description: errorText(error) }),
+  const action = useProjectAction("milestones", projectId, canEditMilestones, async (id, signal) => {
+    const milestone = await getMilestone<ProjectMilestone>(id, signal);
+    if (milestone.projectId !== projectId || milestone.milestoneId !== id) throw new Error("The milestone does not belong to this project.");
+    return milestone;
   });
+  const editing = action.action === "edit" ? action.item : null;
+  const deleting = action.action === "delete" ? action.item : null;
+  const completing = action.action === "complete" ? action.item : null;
 
   const save = useMutation({
+    mutationKey: ["pm-milestone-save", action.key],
     mutationFn: async (values: MilestoneForm) => {
+      const dismiss = action.dismiss;
       if (projectId === null) throw new Error("A saved project is required.");
       const body: MilestoneWrite = { milestoneName: values.name, targetDate: values.date, status: values.status, description: values.description };
       if (editing) await updateMilestone(editing.milestoneId, body);
       else await createMilestone({ ...body, projectId });
+      return { dismiss, edited: editing !== null };
     },
-    onSuccess: async () => {
+    onSuccess: async ({ dismiss, edited }) => {
       await refresh();
-      appToast.success(editing ? "Milestone updated" : "Milestone added");
-      setAdding(false);
-      setEditing(null);
+      appToast.success(edited ? "Milestone updated" : "Milestone added");
+      dismiss();
     },
   });
 
   const complete = useMutation({
+    mutationKey: ["pm-milestone-complete", action.key],
     mutationFn: async (id: number) => {
       const milestone = await getMilestone<ProjectMilestone>(id);
       if (milestone.projectId !== projectId || milestone.milestoneId !== id) throw new Error("The milestone does not belong to this project.");
@@ -111,7 +107,6 @@ export function MilestonesTab({ projectId, today, canEditMilestones }: TabProps)
       await refresh();
       appToast.success("Milestone completed");
     },
-    onError: (error) => appToast.error("Couldn't complete milestone", { description: errorText(error) }),
   });
 
   if (projectId === null) return <AppNote variant="amber">Milestones are available only for projects saved in the backend.</AppNote>;
@@ -119,7 +114,7 @@ export function MilestonesTab({ projectId, today, canEditMilestones }: TabProps)
   const list = query.data ?? [];
   const done = list.filter((m) => m.status === "Completed").length;
   const percent = list.length ? Math.round((done / list.length) * 100) : 0;
-  const busy = save.isPending || complete.isPending || loadEdit.isPending;
+  const busy = save.isPending || complete.isPending || action.loading;
 
   return (
     <AppStack gap="md">
@@ -127,11 +122,21 @@ export function MilestonesTab({ projectId, today, canEditMilestones }: TabProps)
         title="Milestones"
         subtitle={query.data ? `${done} of ${list.length} completed` : undefined}
         actions={canEditMilestones ? (
-          <AppButton startIcon={<CirclePlus aria-hidden="true" />} disabled={busy} onClick={() => { save.reset(); setAdding(true); }}>
+          <AppButton startIcon={<CirclePlus aria-hidden="true" />} disabled={busy} onClick={() => action.open("add")}>
             Add milestone
           </AppButton>
         ) : undefined}
       />
+      {action.loading ? <AppLoadingState label="Loading milestone details" /> : null}
+      {action.error ? <AppAlert tone="error" title="Couldn't open milestone action">
+        <AppStack gap="sm">
+          <AppText>{errorText(action.error)}</AppText>
+          <AppStack direction="row" gap="sm">
+            {action.retry ? <AppButton variant="outline" onClick={action.retry}>Retry</AppButton> : null}
+            <AppButton variant="ghost" onClick={action.dismiss}>Back to milestones</AppButton>
+          </AppStack>
+        </AppStack>
+      </AppAlert> : null}
       <AppPanel>
         {query.isPending ? <AppLoadingState label="Loading milestones" /> : query.error ? (
           <AppErrorState error={query.error} onRetry={() => void query.refetch()} />
@@ -172,14 +177,14 @@ export function MilestonesTab({ projectId, today, canEditMilestones }: TabProps)
                         {canEditMilestones ? (
                           <>
                             {m.status !== "Completed" ? (
-                              <AppButton iconOnly size="sm" variant="ghost" ariaLabel={`Mark ${m.milestoneName} complete`} disabled={busy} loading={complete.isPending && complete.variables === m.milestoneId} onClick={() => complete.mutate(m.milestoneId)}>
+                              <AppButton iconOnly size="sm" variant="ghost" ariaLabel={`Mark ${m.milestoneName} complete`} disabled={busy} onClick={() => action.open("complete", m.milestoneId)}>
                                 <Check aria-hidden="true" />
                               </AppButton>
                             ) : null}
-                            <AppButton iconOnly size="sm" variant="ghost" ariaLabel={`Edit ${m.milestoneName}`} disabled={busy} loading={loadEdit.isPending && loadEdit.variables === m.milestoneId} onClick={() => loadEdit.mutate(m.milestoneId)}>
+                            <AppButton iconOnly size="sm" variant="ghost" ariaLabel={`Edit ${m.milestoneName}`} disabled={busy} onClick={() => action.open("edit", m.milestoneId)}>
                               <SquarePen aria-hidden="true" />
                             </AppButton>
-                            <AppButton iconOnly size="sm" variant="ghost" ariaLabel={`Delete ${m.milestoneName}`} disabled={busy} onClick={() => setDeleting(m)}>
+                            <AppButton iconOnly size="sm" variant="ghost" ariaLabel={`Delete ${m.milestoneName}`} disabled={busy} onClick={() => action.open("delete", m.milestoneId)}>
                               <Trash2 aria-hidden="true" />
                             </AppButton>
                           </>
@@ -197,16 +202,30 @@ export function MilestonesTab({ projectId, today, canEditMilestones }: TabProps)
         )}
       </AppPanel>
       <MilestoneDialog
-        open={adding || editing !== null}
-        onOpenChange={(open) => { if (!open && !save.isPending) { setAdding(false); setEditing(null); save.reset(); } }}
+        key={action.key}
+        open={action.action === "add" || editing !== null}
+        onOpenChange={(open) => { if (!open && !save.isPending) action.dismiss(); }}
         milestone={editing}
         onSave={(values) => { if (!save.isPending) save.mutate(values); }}
         loading={save.isPending}
         error={save.error}
       />
       <ConfirmDialog
+        key={`complete-${action.key}`}
+        open={completing !== null}
+        onOpenChange={(open) => { if (!open) action.dismiss(); }}
+        title={`Complete ${completing?.milestoneName ?? "this milestone"}?`}
+        message="This milestone will be marked as completed."
+        confirmLabel="Mark complete"
+        onConfirm={async () => {
+          if (!completing) throw new Error("Choose a milestone to complete.");
+          await complete.mutateAsync(completing.milestoneId);
+        }}
+      />
+      <ConfirmDialog
+        key={`delete-${action.key}`}
         open={deleting !== null}
-        onOpenChange={(open) => { if (!open) setDeleting(null); }}
+        onOpenChange={(open) => { if (!open) action.dismiss(); }}
         title={`Delete ${deleting?.milestoneName ?? "this milestone"}?`}
         message="This milestone will be removed. This cannot be undone."
         tone="danger"
