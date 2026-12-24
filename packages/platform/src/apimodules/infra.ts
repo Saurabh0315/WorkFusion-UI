@@ -83,20 +83,16 @@ export async function getAssetMasterDropdowns(
   parentId = 0,
   signal?: AbortSignal
 ): Promise<AssetMasterDropdownItem[]> {
-
   const items: AssetMasterDropdownItem[] = [];
-
   const pageSize = 100;
 
   for (let pageNumber = 1; ; pageNumber++) {
-
     const params = new URLSearchParams({
       type,
       pageNumber: String(pageNumber),
       pageSize: String(pageSize),
     });
 
-    // Include parentId only for dependent dropdowns
     if (parentId > 0) {
       params.set("parentId", String(parentId));
     }
@@ -108,18 +104,17 @@ export async function getAssetMasterDropdowns(
       signal
     );
 
-    // Handle valid empty-data response
+    // Handle empty dropdown results
     if (
       !response.isSuccess &&
       response.statusCode === 200 &&
-      response.message?.trim().toLowerCase() === "no data found." &&
-      Array.isArray(response.result?.data) &&
-      response.result.data.length === 0
+      response.message === "No data found." &&
+      response.result?.data?.length === 0
     ) {
-      return items;
+      break;
     }
 
-    // Handle actual API failures
+    // Handle actual API errors
     if (!response.isSuccess || !response.result) {
       throw new Error(
         response.message || "Failed to load dropdown values."
@@ -132,21 +127,33 @@ export async function getAssetMasterDropdowns(
       throw new Error("Invalid dropdown response.");
     }
 
-    // Collect records from the current page
     items.push(...page.data);
 
-    // Stop when all pages have been retrieved
-    if (
-      !page.hasNextPage ||
-      pageNumber >= page.totalPages
-    ) {
+    if (!page.hasNextPage || pageNumber >= page.totalPages) {
       break;
     }
   }
 
   return items;
 }
+/** POST: search and list assets with pagination. */
+export async function getAllAssetsSearched<T = unknown>(
+  searchDto: AssetListSearchDTO,
+  _signal: AbortSignal
+): Promise<PagedResult<T>> {
 
+  const response = await apiPost<AssetPaginationResultDto<T>>(
+    "/infra/assets/GetAllAssets",
+    searchDto
+  );
+
+  return {
+    items: response.assets ?? [],
+    totalCount: response.totalCount ?? 0,
+    page: response.pageNumber ?? 1,
+    pageSize: response.pageSize ?? 10,
+  };
+}
 // --------------------------------------------------
 // Asset Management
 // --------------------------------------------------
@@ -174,26 +181,6 @@ export async function getAllAssets<T = unknown>():
     pageSize: items.length || 25,
   };
 }
-
-/** POST: search and list assets with pagination. */
-export async function getAllAssetsSearched<T = unknown>(
-  searchDto: AssetListSearchDTO,
-  _signal: AbortSignal
-): Promise<PagedResult<T>> {
-
-  const response = await apiPost<AssetPaginationResultDto<T>>(
-    "/infra/assets/GetAllAssets",
-    searchDto
-  );
-
-  return {
-    items: response.assets ?? [],
-    totalCount: response.totalCount ?? 0,
-    page: response.pageNumber ?? 1,
-    pageSize: response.pageSize ?? 10,
-  };
-}
-
 // --------------------------------------------------
 // Export Assets
 // --------------------------------------------------
@@ -399,4 +386,109 @@ export async function getEmployeesForAssetFilter():
   }
 
   return response.result?.employees ?? [];
+}
+// --------------------------------------------------
+// Asset Repair History
+// --------------------------------------------------
+
+export interface RepairHistorySearchDTO {
+  pageNumber: number;
+  pageSize: number;
+  categoryId?: number | null;
+  subCategoryId?: number | null;
+  assetId?: string | null;
+  statusIds?: number[];
+}
+
+export interface RepairHistoryListingDto {
+  repairHistoryId: string;
+  assetId: string;
+  assetNumber: string;
+  category: string;
+  subCategory: string;
+  issueType: string;
+  requestDate: string;
+  resolvedDate: string | null;
+  assignedTo: string | null;
+  status: string;
+}
+
+export interface RepairHistoryPaginationResultDto {
+  repairHistories: RepairHistoryListingDto[];
+  totalCount: number;
+  pageNumber: number;
+  pageSize: number;
+}
+
+/** POST: retrieve repair history with pagination. */
+export async function getAllRepairHistories(
+  searchDto: RepairHistorySearchDTO,
+  _signal?: AbortSignal
+): Promise<PagedResult<RepairHistoryListingDto>> {
+
+  const response =
+    await apiPost<RepairHistoryPaginationResultDto>(
+      "/infra/assetrepairhistory/GetAllRepairHistories",
+      searchDto
+    );
+
+  return {
+    items: response.repairHistories ?? [],
+    totalCount: response.totalCount ?? 0,
+    page: response.pageNumber ?? 1,
+    pageSize: response.pageSize ?? 10,
+  };
+}
+
+// Repair history details and row actions
+export interface RepairUpdateBody {
+  issueTypeId: number;
+  requestDate: string;
+  requestRemarks: string | null;
+  vendorId: number | null;
+  assignDate: string | null;
+  estimateDate: string | null;
+  priorityId: number | null;
+  assignmentRemarks: string | null;
+  assignedUserId: string | null;
+  isWarrantyCovered: boolean | null;
+  statusId: number;
+  resolvedDate: string | null;
+}
+
+export interface RepairDetails extends RepairUpdateBody {
+  repairHistoryId: string;
+  assetId: string;
+  imageName: string | null;
+}
+
+function repairUrl(id: string) {
+  return "/infra/assetrepairhistory/" + encodeURIComponent(id);
+}
+
+function readRepair(response: AssetCommandResult<RepairDetails>, id: string) {
+  if (!response.isSuccess ||
+      response.result?.repairHistoryId?.toLowerCase() !== id.toLowerCase()) {
+    throw new Error(response.message || "Unexpected repair response.");
+  }
+  return response.result;
+}
+
+export async function getRepairById(id: string, signal?: AbortSignal) {
+  return readRepair(await apiGet<AssetCommandResult<RepairDetails>>(
+    repairUrl(id), signal
+  ), id);
+}
+
+export async function updateRepair(id: string, body: RepairUpdateBody) {
+  return readRepair(await apiPut<AssetCommandResult<RepairDetails>>(
+    repairUrl(id), body
+  ), id);
+}
+
+export async function deleteRepair(id: string) {
+  const response = await apiDelete<AssetCommandResult<unknown>>(repairUrl(id));
+  if (!response.isSuccess) {
+    throw new Error(response.message || "Unable to delete repair.");
+  }
 }
