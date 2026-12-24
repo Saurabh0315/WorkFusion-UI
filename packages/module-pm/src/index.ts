@@ -16,8 +16,9 @@ export const pmModule: ModuleManifest = {
   ],
   routes: [
     { index: true, lazy: async () => ({ Component: (await import("./pages/DashboardPage")).DashboardPage }) },
-    { path: "projects", lazy: async () => ({ Component: (await import("./pages/ProjectsPage")).ProjectsPage }) },
-    { path: "projects/:id", lazy: async () => ({ Component: (await import("./pages/ProjectDetailPage")).ProjectDetailPage }) },
+    { path: "projects", lazy: async () => ({ Component: (await import("./pages/projects/ProjectsPage")).ProjectsPage }) },
+    { path: "projects/new", lazy: async () => ({ Component: (await import("./pages/projects/CreateProjectPage")).CreateProjectPage }) },
+    { path: "projects/:id", lazy: async () => ({ Component: (await import("./pages/projects/ProjectOverviewPage")).ProjectOverviewPage }) },
     { path: "resources", lazy: async () => ({ Component: (await import("./pages/ResourcesPage")).ResourcesPage }) },
   ],
 };
