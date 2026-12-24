@@ -32,6 +32,9 @@ function PipelineDetail({ job }: { job: JobPostingListItem }) {
       <AppBadge tone="warn">On hold {p.onHold}</AppBadge>
       <AppBadge tone="ok">Selected {p.selected}</AppBadge>
       <AppBadge tone="bad">Rejected {p.rejected}</AppBadge>
+      <AppButton iconOnly size="sm" variant="ghost" ariaLabel={`View interview pipeline for ${job.jobTitle}`} href={`/hyrio/job-postings/${job.entityId}/interview-pipeline`}>
+        <Eye aria-hidden="true" />
+      </AppButton>
     </AppStack>
   );
 }
