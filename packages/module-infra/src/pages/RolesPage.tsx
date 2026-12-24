@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AppPageContainer, AppPageHeader, AppPagination } from "@techraq/ui-react";
+import { AppBadge, AppButton, AppCheckbox, AppDialog, AppPageContainer, AppPageHeader, AppPagination, AppPanel, AppProgressBar, AppSearchInput, AppSegmentedChoice, AppStack, AppStatStrip, AppSwitch, AppText, AppTextBox } from "@techraq/ui-react";
+import { ChevronDown, ChevronUp, LayoutGrid, Pencil, Plus, ShieldCheck } from "lucide-react";
 import {
   ApiError,
   appToast,
@@ -16,8 +17,7 @@ import {
   type RoleDto,
   type RolePermissionDto,
 } from "@techraq-platform/platform";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import "./RolesPage.css";
+import { useEffect, useState, type FormEvent } from "react";
 
 const permissionActions = ["View", "Add", "Edit", "Delete", "Export"] as const;
 const dataScopes = ["None", "Own", "All"] as const;
@@ -86,7 +86,7 @@ export function RolesPage() {
   const [permissionLevelDraft, setPermissionLevelDraft] = useState<Record<number, number>>({});
   const [scopeDraft, setScopeDraft] = useState<Record<string, string>>({});
   const [unassignedPermissionDraft, setUnassignedPermissionDraft] = useState<Record<string, UnassignedPermissionDraft>>({});
-  const roleDialogRef = useRef<HTMLDialogElement>(null);
+  const [openModules, setOpenModules] = useState<string[]>([]);
 
   const roles = useQuery({
     queryKey: ["pm-roles"],
@@ -192,12 +192,6 @@ export function RolesPage() {
     setScopeDraft({});
     setUnassignedPermissionDraft({});
   }, [selectedRoleId]);
-
-  useEffect(() => {
-    const dialog = roleDialogRef.current;
-    if (roleDialogOpen && canManageRoles && dialog && !dialog.open) dialog.showModal();
-    else if ((!roleDialogOpen || !canManageRoles) && dialog?.open) dialog.close();
-  }, [roleDialogOpen, canManageRoles]);
 
   const rolesList = roles.data ?? [];
   const rolePermissions = selectedRole.data?.permissions ?? [];
@@ -308,6 +302,11 @@ export function RolesPage() {
     setMessage("");
   }
 
+  /** The page switch turns every action of the module on or off together; Save changes then writes them. */
+  function setModuleAccess(module: string, on: boolean) {
+    for (const action of permissionActions) changePermissionLevel(module, action, on ? 1 : 0);
+  }
+
   function scopeForModule(module: string): string {
     const draftScope = scopeDraft[normalizeModuleName(module)];
     if (draftScope) return draftScope;
@@ -338,8 +337,8 @@ export function RolesPage() {
     setRoleDialogOpen(true);
   }
 
-  function submitRole(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function submitRole(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
     if (!canManageRoles) return;
     if (!roleForm.name.trim()) {
       setMessage("Enter a role name.");
@@ -360,238 +359,235 @@ export function RolesPage() {
     setMessage("Unsaved permission changes reverted.");
   }
 
+  function isChecked(module: string, action: string): boolean {
+    const matching = matchingPermissions(module, action);
+    return matching.length > 0
+      ? matching.some((permission) => Number(permissionLevelDraft[permission.id] ?? permission.permissionLevel) === 1)
+      : Boolean(unassignedPermissionDraft[`${module.toLowerCase()}::${action.toLowerCase()}`]);
+  }
+
+  const grantedPages = moduleNames.filter((module) => isChecked(module, "View")).length;
+  const grantedActions = moduleNames.reduce((sum, module) => sum + permissionActions.filter((action) => isChecked(module, action)).length, 0);
+  const totalActions = moduleNames.length * permissionActions.length;
+  const initials = (name: string) => name.split(/[\s/]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join("");
+  const toggleOpen = (module: string) => setOpenModules((cur) => (cur.includes(module) ? cur.filter((m) => m !== module) : [...cur, module]));
+
   return (
     <RequirePermission permission="infra.roles.read">
       <AppPageContainer width="wide">
-        <AppPageHeader title="Roles & Permissions" subtitle="Manage roles and their permission assignments." />
-        <div className="wf-rbac">
-          <div className="wf-rbac-stats">
-            <div>
-              <span>Total roles</span>
-              <strong>{roles.data?.length ?? 0}</strong>
-            </div>
-            <div>
-              <span>Permission assignments</span>
-              <strong>{allPermissions.data?.length ?? 0}</strong>
-            </div>
-            <div>
-              <span>Data modules</span>
-              <strong>{moduleCount}</strong>
-            </div>
-          </div>
+        <AppPageHeader title="Roles & Permissions" subtitle="Choose a role, then set what it can open, do and see in each module." />
+        <AppStack gap="lg">
+          <AppStatStrip
+            label="Roles and permissions figures"
+            items={[
+              { id: "roles", label: "Total roles", value: String(roles.data?.length ?? 0), note: "Including ones with no users yet" },
+              { id: "assignments", label: "Permission assignments", value: String(allPermissions.data?.length ?? 0), note: "Pages and actions granted across roles" },
+              { id: "modules", label: "Data modules", value: String(moduleCount), note: "Each with its own data scope" },
+            ]}
+          />
 
-          <dialog
-            ref={roleDialogRef}
-            className="wf-role-dialog"
-            aria-labelledby="wf-role-title"
-            onCancel={() => setRoleDialogOpen(false)}
+          <AppDialog
+            open={roleDialogOpen && canManageRoles}
+            onOpenChange={setRoleDialogOpen}
+            title={roleForm.roleId === null ? "Create role" : "Edit role"}
+            footer={
+              <AppStack direction="row" gap="sm" justify="end">
+                <AppButton variant="outline" onClick={() => setRoleDialogOpen(false)}>Cancel</AppButton>
+                <AppButton loading={saveRole.isPending} onClick={() => submitRole()}>
+                  {roleForm.roleId === null ? "Create role" : "Save role"}
+                </AppButton>
+              </AppStack>
+            }
           >
-            <div className="wf-dialog-heading">
-              <h3 id="wf-role-title">{roleForm.roleId === null ? "Create role" : "Edit role"}</h3>
-              <button type="button" aria-label="Close" onClick={() => setRoleDialogOpen(false)}>×</button>
-            </div>
-            <form className="wf-rbac-form" onSubmit={submitRole}>
-              <label>
-                Role name
-                <input required value={roleForm.name} onChange={(event) => setRoleForm({ ...roleForm, name: event.target.value })} />
-              </label>
-              <label>
-                Description
-                <input value={roleForm.description} onChange={(event) => setRoleForm({ ...roleForm, description: event.target.value })} />
-              </label>
-              {saveRole.error ? <span role="alert">{getErrorMessage(saveRole.error, "Couldn't save the role.")}</span> : null}
-              <div className="wf-dialog-actions">
-                <button type="button" onClick={() => setRoleDialogOpen(false)}>Cancel</button>
-                <button className="primary" type="submit" disabled={saveRole.isPending}>
-                  {saveRole.isPending ? "Saving…" : roleForm.roleId === null ? "Create role" : "Save role"}
-                </button>
-              </div>
+            <form noValidate onSubmit={submitRole}>
+              <AppStack gap="md">
+                <AppTextBox inputType="text" label="Role name" required value={roleForm.name} onValueChange={(v) => setRoleForm({ ...roleForm, name: v ?? "" })} />
+                <AppTextBox inputType="text" label="Description" value={roleForm.description} onValueChange={(v) => setRoleForm({ ...roleForm, description: v ?? "" })} />
+                {saveRole.error ? <div role="alert" className="text-sm text-(--tr-bad-text)">{getErrorMessage(saveRole.error, "Couldn't save the role.")}</div> : null}
+                {message ? <div role="status" className="text-sm text-muted-foreground">{message}</div> : null}
+              </AppStack>
             </form>
-          </dialog>
+          </AppDialog>
 
           {roleLoadError ? (
-            <div className="wf-role-confirm" role="alert">
-              <span>{getErrorMessage(roleLoadError, "Couldn't load roles, modules, and permissions.")}</span>
-              <button type="button" onClick={() => { void roles.refetch(); void modules.refetch(); void allPermissions.refetch(); }}>Retry</button>
+            <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-border bg-(--tr-surface) p-4">
+              <span className="text-sm">{getErrorMessage(roleLoadError, "Couldn't load roles, modules, and permissions.")}</span>
+              <AppButton variant="outline" onClick={() => { void roles.refetch(); void modules.refetch(); void allPermissions.refetch(); }}>Retry</AppButton>
             </div>
           ) : null}
 
-          <div className="wf-rbac-layout">
-            <aside className="wf-rbac-panel">
-              <div className="wf-rbac-rolehead">
-                <h3>Roles</h3>
-                {canManageRoles ? <button type="button" className="primary" onClick={() => openRoleDialog()}>+ Create</button> : null}
-              </div>
-              <p>Select a role to configure access.</p>
-              {roles.isPending ? <p>Loading roles…</p> : null}
-              {rolesList.map((role) => (
-                <div className="wf-role-row" key={role.roleId}>
-                  <button
-                    type="button"
-                    aria-pressed={selectedRoleId === role.roleId}
-                    className={selectedRoleId === role.roleId ? "selected" : ""}
-                    disabled={savePermissions.isPending}
-                    onClick={() => { setSelectedRoleId(role.roleId); setMessage(""); }}
-                  >
-                    <div>{role.name}</div>
-                    {/* {role.isSystem ? <span>System</span> : null} */}
-                  </button>
-                  {canManageRoles ? (
-                    <button
-                      type="button"
-                      className="wf-role-pencil"
-                      title={`Edit ${role.name}`}
-                      aria-label={`Edit ${role.name}`}
-                      onClick={() => openRoleDialog(role)}
-                    >
-                      <span aria-hidden="true">✎</span>
-                    </button>
-                  ) : null}
-                </div>
-              ))}
-              {!roles.isPending && !roles.error && rolesList.length === 0 ? <p>No roles found.</p> : null}
-            </aside>
-
-            <section className="wf-rbac-panel wf-rbac-main">
-              <div className="wf-rbac-top">
-                <div>
-                  <h3>{selectedRole.data ? `${selectedRole.data.role.name} permissions` : "Role permissions"}</h3>
-                  {selectedRole.data?.role.description ? <p>{selectedRole.data.role.description}</p> : null}
-                </div>
-              </div>
-              <div className="wf-rbac-toolbar">
-                <input
-                  aria-label="Search data modules"
-                  placeholder="Search data modules..."
-                  value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value);
-                    setPermissionPage(1);
-                  }}
-                />
-                <span>
-                  {changedPermissions.length
-                    ? `${changedPermissions.length} unsaved change(s)`
-                    : "No unsaved changes"}
-                </span>
-              </div>
-              {selectedRoleId === null ? <p>Select a role to view its permissions.</p> : null}
-              {modules.isPending ? <p>Loading data modules…</p> : null}
-              {selectedRole.isPending ? <p>Loading permissions…</p> : null}
-              {selectedRole.error ? (
-                <div className="wf-role-confirm" role="alert">
-                  <span>{getErrorMessage(selectedRole.error, "Couldn't load this role.")}</span>
-                  <button type="button" onClick={() => void selectedRole.refetch()}>Retry</button>
-                </div>
-              ) : null}
-              {selectedRole.data ? (
-                <>
-                  <div className="wf-rbac-scroll">
-                    <table>
-                      <thead>
-                        <tr>
-                          <th scope="col">Data / Module</th>
-                          {permissionActions.map((action) => <th scope="col" key={action}>{action}</th>)}
-                          <th scope="col">Data scope</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {visibleModules.map((module) => {
-                            const currentScope = scopeForModule(module);
-                            return (
-                              <tr key={module}>
-                                <th scope="row">{module}</th>
-                                {permissionActions.map((action) => {
-                                  const matching = matchingPermissions(module, action);
-                                  const draftKey = `${module.toLowerCase()}::${action.toLowerCase()}`;
-                                  const checked = matching.length > 0
-                                    ? matching.some(
-                                        (permission) => Number(permissionLevelDraft[permission.id] ?? permission.permissionLevel) === 1,
-                                      )
-                                    : Boolean(unassignedPermissionDraft[draftKey]);
-                                  return (
-                                    <td key={action}>
-                                      <input
-                                        type="checkbox"
-                                        aria-label={`${selectedRole.data.role.name} ${module} ${action}`}
-                                        checked={checked}
-                                        disabled={!canManageRoles || savePermissions.isPending}
-                                        onChange={(event) => changePermissionLevel(module, action, event.currentTarget.checked ? 1 : 0)}
-                                      />
-                                    </td>
-                                  );
-                                })}
-                                <td>
-                                  <select
-                                    aria-label={`${module} data scope`}
-                                    value={currentScope}
-                                    disabled={!canManageRoles || savePermissions.isPending}
-                                    onChange={(event) => changeScope(module, event.target.value)}
-                                  >
-                                    {currentScope === "Mixed" ? <option value="Mixed" disabled>Mixed</option> : null}
-                                    {dataScopes.map((scope) => <option key={scope} value={scope}>{scope}</option>)}
-                                  </select>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        {filteredModules.length === 0 && modules.data ? (
-                          <tr>
-                            <td colSpan={7}>
-                              {moduleNames.length === 0 ? "No data modules available." : "No modules match your search."}
-                            </td>
-                          </tr>
+          <div className="grid gap-6 lg:grid-cols-[16rem_minmax(0,1fr)]">
+            <div className="lg:sticky lg:top-4 lg:self-start">
+              <AppPanel title="Roles" headerActions={canManageRoles ? <AppButton variant="outline" size="sm" startIcon={<Plus aria-hidden="true" />} onClick={() => openRoleDialog()}>New</AppButton> : undefined}>
+                <div className="flex flex-col gap-1">
+                  {roles.isPending ? <AppText variant="muted">Loading roles…</AppText> : null}
+                  {rolesList.map((role) => {
+                    const active = selectedRoleId === role.roleId;
+                    return (
+                      <div key={role.roleId} className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          aria-pressed={active}
+                          disabled={savePermissions.isPending}
+                          onClick={() => { setSelectedRoleId(role.roleId); setMessage(""); }}
+                          className={`flex min-w-0 flex-1 items-center gap-3 rounded-lg border-l-4 px-2.5 py-2 text-left text-sm transition-colors ${active ? "border-primary bg-(--tr-surface-muted) font-semibold" : "border-transparent hover:bg-(--tr-surface-muted)"}`}
+                        >
+                          <span className={`grid size-8 shrink-0 place-items-center rounded-full text-xs font-semibold ${active ? "bg-primary text-primary-foreground" : "bg-(--tr-surface-muted) text-muted-foreground"}`}>{initials(role.name)}</span>
+                          <span className="truncate">{role.name}</span>
+                        </button>
+                        {canManageRoles ? (
+                          <AppButton iconOnly size="sm" variant="ghost" ariaLabel={`Edit ${role.name}`} onClick={() => openRoleDialog(role)}>
+                            <Pencil aria-hidden="true" />
+                          </AppButton>
                         ) : null}
-                      </tbody>
-                    </table>
+                      </div>
+                    );
+                  })}
+                  {!roles.isPending && !roles.error && rolesList.length === 0 ? <AppText variant="muted">No roles found.</AppText> : null}
+                </div>
+              </AppPanel>
+            </div>
+
+            <div className="min-w-0">
+              <AppStack gap="md">
+                {selectedRoleId === null ? <AppText variant="muted">Select a role to view its permissions.</AppText> : null}
+                {modules.isPending || selectedRole.isPending ? <AppText variant="muted">Loading permissions…</AppText> : null}
+                {selectedRole.error ? (
+                  <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-border bg-(--tr-surface) p-4">
+                    <span className="text-sm">{getErrorMessage(selectedRole.error, "Couldn't load this role.")}</span>
+                    <AppButton variant="outline" onClick={() => void selectedRole.refetch()}>Retry</AppButton>
                   </div>
-                  {filteredModules.length > 0 ? (
-                    <div className="wf-permission-pagination">
-                      <span>
-                        Showing {permissionFrom}–{permissionTo} of {filteredModules.length.toLocaleString()} modules
-                      </span>
-                      <AppPagination
-                        id="infra-role-permissions-pager"
-                        label="Permission modules pages"
-                        page={currentPermissionPage}
-                        pageCount={permissionPageCount}
-                        onPageChange={setPermissionPage}
-                        pageSize={permissionPageSize}
-                        pageSizeOptions={[10, 25, 50]}
-                        onPageSizeChange={(size) => {
-                          setPermissionPageSize(size);
-                          setPermissionPage(1);
-                        }}
-                        pageSizeLabel="Rows per page"
-                        siblingCount={1}
-                        boundaryCount={1}
+                ) : null}
+
+                {selectedRole.data ? (
+                  <>
+                    <div className="rounded-2xl border border-border bg-linear-to-br from-primary/15 via-(--tr-surface-muted) to-transparent p-6 shadow-sm">
+                      <div className="flex flex-wrap items-center gap-4">
+                        <span className="grid size-14 shrink-0 place-items-center rounded-2xl bg-primary text-xl font-semibold text-primary-foreground shadow-sm">{initials(selectedRole.data.role.name)}</span>
+                        <div className="min-w-0 flex-1">
+                          <div className="text-xl font-semibold">{selectedRole.data.role.name}</div>
+                          <div className="text-sm text-muted-foreground">{selectedRole.data.role.description || "Set what this role can open, do and see."}</div>
+                        </div>
+                        <div className="flex items-center gap-6">
+                          <div className="text-center"><div className="text-xl font-semibold">{grantedPages}<span className="text-sm font-normal text-muted-foreground"> / {moduleCount}</span></div><div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Pages</div></div>
+                          <div className="text-center"><div className="text-xl font-semibold">{grantedActions}<span className="text-sm font-normal text-muted-foreground"> / {totalActions}</span></div><div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Actions</div></div>
+                          <AppBadge tone={changedPermissions.length ? "warn" : "ok"} dot>{changedPermissions.length ? `${changedPermissions.length} unsaved` : "All changes saved"}</AppBadge>
+                        </div>
+                      </div>
+                      <div className="mt-4">
+                        <AppProgressBar label="Actions granted" hideLabel value={grantedActions} max={Math.max(1, totalActions)} />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <AppSearchInput
+                        label="Search data modules"
+                        hideLabel
+                        placeholder="Search data modules..."
+                        defaultValue={search}
+                        onSearch={(term) => { setSearch(term); setPermissionPage(1); }}
+                        width="md"
+                      />
+                      <AppSwitch
+                        label="All modules on or off"
+                        checked={moduleNames.length > 0 && grantedPages === moduleNames.length}
+                        disabled={!canManageRoles || savePermissions.isPending || moduleNames.length === 0}
+                        onCheckedChange={(next) => moduleNames.forEach((module) => setModuleAccess(module, next))}
                       />
                     </div>
-                  ) : null}
-                  <div className="wf-rbac-footer">
-                    <span role="status">{message}</span>
-                    <button
-                      type="button"
-                      disabled={!canManageRoles || changedPermissions.length === 0 || savePermissions.isPending}
-                      onClick={revertPermissionChanges}
-                    >
-                      Revert
-                    </button>
-                    <button
-                      type="button"
-                      className="primary"
-                      disabled={!canManageRoles || changedPermissions.length === 0 || savePermissions.isPending}
-                      onClick={submitPermissionChanges}
-                    >
-                      {savePermissions.isPending ? "Saving…" : `Save changes${changedPermissions.length ? ` (${changedPermissions.length})` : ""}`}
-                    </button>
-                  </div>
-                </>
-              ) : null}
-              {message && !selectedRole.data ? <p role="status">{message}</p> : null}
-            </section>
+
+                    {visibleModules.map((module) => {
+                      const currentScope = scopeForModule(module);
+                      const on = isChecked(module, "View");
+                      const open = openModules.includes(module);
+                      const count = permissionActions.filter((action) => isChecked(module, action)).length;
+                      const locked = !canManageRoles || savePermissions.isPending;
+                      return (
+                        <div key={module} className={`rounded-2xl border border-border bg-(--tr-surface) transition-all ${on ? "shadow-md ring-1 ring-primary/30" : "opacity-90 hover:opacity-100"}`}>
+                          <div className="flex flex-wrap items-center gap-4 p-4">
+                            <span className={`grid size-11 shrink-0 place-items-center rounded-xl shadow-sm ${on ? "bg-primary text-primary-foreground" : "bg-(--tr-surface-muted) text-muted-foreground"}`}><LayoutGrid aria-hidden="true" className="size-5" /></span>
+                            <div className="min-w-0 flex-1">
+                              <div className="font-semibold">{module}</div>
+                              <div className="text-sm text-muted-foreground">{count} of {permissionActions.length} actions allowed</div>
+                            </div>
+                            <AppBadge tone={on ? "ok" : "mute"}>{on ? "Can view" : "No access"}</AppBadge>
+                            <AppBadge tone="info">{currentScope === "Mixed" ? "Mixed scope" : `Scope: ${currentScope}`}</AppBadge>
+                            <AppSwitch label={`${selectedRole.data.role.name} ${module} view`} hideLabel checked={on} disabled={locked} onCheckedChange={(next) => setModuleAccess(module, next)} />
+                            <AppButton iconOnly size="sm" variant="ghost" ariaLabel={`${open ? "Collapse" : "Expand"} ${module}`} onClick={() => toggleOpen(module)}>
+                              {open ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+                            </AppButton>
+                          </div>
+                          {open ? (
+                            <div className="flex flex-col gap-4 border-t border-border p-4">
+                              <div className="flex flex-wrap items-center gap-3 rounded-xl bg-(--tr-surface-muted) px-4 py-3">
+                                <span className="text-sm font-semibold">Data scope</span>
+                                <AppSegmentedChoice
+                                  label={`${module} data scope`}
+                                  hideLabel
+                                  size="sm"
+                                  options={dataScopes.map((scope) => ({ value: scope, label: scope }))}
+                                  value={currentScope === "Mixed" ? null : currentScope}
+                                  disabled={locked}
+                                  onValueChange={(value) => changeScope(module, value)}
+                                />
+                                {currentScope === "Mixed" ? <span className="text-sm text-muted-foreground">Actions have different scopes. Pick one to apply it to all.</span> : null}
+                              </div>
+                              <div className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck aria-hidden="true" className="size-4" />Allowed actions</div>
+                              <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                                {permissionActions.filter((action) => action !== "View").map((action) => {
+                                  const checked = isChecked(module, action);
+                                  return (
+                                    <div key={action} className={`rounded-xl border px-3.5 py-2.5 transition-colors ${checked ? "border-primary bg-(--tr-surface-muted)" : "border-border"}`}>
+                                      <AppCheckbox label={action} checked={checked} disabled={locked} onCheckedChange={(next) => changePermissionLevel(module, action, next ? 1 : 0)} />
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                    {filteredModules.length === 0 && modules.data ? (
+                      <AppText variant="muted">{moduleNames.length === 0 ? "No data modules available." : "No modules match your search."}</AppText>
+                    ) : null}
+
+                    {filteredModules.length > 0 ? (
+                      <div className="rounded-xl border border-border bg-(--tr-surface-muted) px-4 py-2.5 [--tr-button-height:2rem] [--tr-control-height:2rem] [--tr-control-padding-x:0.625rem]">
+                        <AppStack direction="row" justify="between" align="center" wrap gap="md">
+                          <AppText variant="muted">Showing {permissionFrom}–{permissionTo} of {filteredModules.length.toLocaleString()} modules</AppText>
+                          <AppPagination
+                            id="infra-role-permissions-pager"
+                            label="Permission modules pages"
+                            page={currentPermissionPage}
+                            pageCount={permissionPageCount}
+                            onPageChange={setPermissionPage}
+                            pageSize={permissionPageSize}
+                            pageSizeOptions={[10, 25, 50]}
+                            onPageSizeChange={(size) => { setPermissionPageSize(size); setPermissionPage(1); }}
+                            pageSizeLabel="Rows per page"
+                            siblingCount={1}
+                            boundaryCount={1}
+                          />
+                        </AppStack>
+                      </div>
+                    ) : null}
+                    {message && !roleDialogOpen ? <div role="status" className="text-sm text-muted-foreground">{message}</div> : null}
+                  </>
+                ) : null}
+                {message && !selectedRole.data && !roleDialogOpen ? <div role="status" className="text-sm text-muted-foreground">{message}</div> : null}
+              </AppStack>
+            </div>
           </div>
-        </div>
+        </AppStack>
+
+        {canManageRoles && selectedRole.data && (changedPermissions.length > 0 || savePermissions.isPending) ? (
+          <div className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border border-border bg-(--tr-surface) py-2 pl-5 pr-2 shadow-lg">
+            <span className="text-sm">Unsaved changes to <strong>{selectedRole.data.role.name}</strong> ({changedPermissions.length})</span>
+            <AppButton variant="ghost" disabled={savePermissions.isPending} onClick={revertPermissionChanges}>Discard</AppButton>
+            <AppButton loading={savePermissions.isPending} disabled={changedPermissions.length === 0} onClick={submitPermissionChanges}>Save changes</AppButton>
+          </div>
+        ) : null}
       </AppPageContainer>
     </RequirePermission>
   );
