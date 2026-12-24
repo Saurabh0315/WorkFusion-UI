@@ -142,16 +142,21 @@ export function createProject(request: CreateProjectRequest): Promise<ProjectDto
   return apiPost<ProjectDto>("/pm/projects/create", request);
 }
 
+
 /** GET /pm/projects/getAll: one page of projects. */
-export function getProjects(pageSize = 10, pageNumber = 1, searchText = "", status: string | null = null, signal?: AbortSignal) {
+export async function getProjects(pageSize = 10, pageNumber = 1, searchText = "", status: string | null = null, signal?: AbortSignal) {
   const query = new URLSearchParams({ PageSize: String(pageSize), PageNumber: String(pageNumber) });
   if (searchText) query.set("SearchText", searchText);
   if (status) query.set("Status", status);
-  return apiGet<{ items: ProjectDto[]; totalCount: number }>(`/pm/projects/getAll?${query}`, signal);
+  const res = await apiGet<{ items?: ProjectDto[]; data?: ProjectDto[]; totalCount: number }>(`/pm/projects/getAll?${query}`, signal);
+  return { items: res.items ?? res.data ?? [], totalCount: res.totalCount };
 }
 
 
 /** GET /pm/clients/getAll?entityId=: the clients of one entity. */
 export function getClients(entityId: number, signal?: AbortSignal) {
   return apiGet<{ id: number; name: string }[]>(`/pm/clients/getAll?entityId=${entityId}`, signal);
+}
+export function getActiveEmployees<T = unknown>(): Promise<T[]> {
+  return apiGet<T[]>("/hyrio/Employees/GetActiveEmployees");
 }
