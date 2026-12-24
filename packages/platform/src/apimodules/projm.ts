@@ -102,3 +102,56 @@ export function updateRolePermission(id: number, request: UpdateRolePermissionRe
 export function upsertRolePermission(request: UpdateRolePermissionRequest): Promise<RolePermissionDto> {
   return apiPut<RolePermissionDto>("/pm/Roles/UpdatePermissions", request);
 }
+
+// --------------------------------------------------
+// Projects API
+// --------------------------------------------------
+
+export interface CreateProjectRequest {
+  name: string;
+  code: string;
+  description: string;
+  entityId: number;
+  objectives: string;
+  tags: string;
+  priority: string;
+  clientId: number;
+  status: string;
+  startDate: string; // yyyy-MM-dd
+  dueDate: string;
+  teamMembers: { userId: number; designation: number; startDate: string; endDate: string; allocation: number }[];
+}
+
+export interface ProjectDto {
+  projectId: number;
+  code: string;
+  name: string;
+  entityId: number;
+  entityName?: string | null;
+  clientId: number;
+  clientName?: string | null;
+  status: string;
+  priority: string;
+  startDate: string;
+  dueDate: string;
+  teams: unknown[];
+}
+
+/** POST /pm/projects/create: create a new project. */
+export function createProject(request: CreateProjectRequest): Promise<ProjectDto> {
+  return apiPost<ProjectDto>("/pm/projects/create", request);
+}
+
+/** GET /pm/projects/getAll: one page of projects. */
+export function getProjects(pageSize = 10, pageNumber = 1, searchText = "", status: string | null = null, signal?: AbortSignal) {
+  const query = new URLSearchParams({ PageSize: String(pageSize), PageNumber: String(pageNumber) });
+  if (searchText) query.set("SearchText", searchText);
+  if (status) query.set("Status", status);
+  return apiGet<{ items: ProjectDto[]; totalCount: number }>(`/pm/projects/getAll?${query}`, signal);
+}
+
+
+/** GET /pm/clients/getAll?entityId=: the clients of one entity. */
+export function getClients(entityId: number, signal?: AbortSignal) {
+  return apiGet<{ id: number; name: string }[]>(`/pm/clients/getAll?entityId=${entityId}`, signal);
+}

@@ -75,9 +75,18 @@ export function SettingsTab({ project: p, act, canEdit }: TabProps) {
                     <FormTextField control={control} name="name" inputType="text" label="Project name" required disabled={!canEdit} />
                   </AppGridItem>
                   <AppGridItem span={{ base: 12, sm: 4 }}>
-                    <AppText variant="muted">Project ID</AppText>
-                    <AppText variant="strong">{p.id}</AppText>
-                    <AppText variant="muted">Fixed after creation.</AppText>
+                    <AppStack gap="md">
+                      <div>
+                        <AppText variant="muted">Project ID</AppText>
+                        <AppText variant="strong">{p.id}</AppText>
+                        <AppText variant="muted">Fixed after creation.</AppText>
+                      </div>
+                      <div>
+                        <AppText variant="muted">Entity Name</AppText>
+                        <AppText variant="strong">{p.entityName}</AppText>
+                        <AppText variant="muted">Fixed after creation.</AppText>
+                      </div>
+                    </AppStack>
                   </AppGridItem>
                   <AppGridItem span={fieldColumns.full}>
                     <FormTextField control={control} name="description" inputType="multiline" minRows={3} label="Description" placeholder="What is this project about?" disabled={!canEdit} />
