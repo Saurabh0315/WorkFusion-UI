@@ -2,10 +2,9 @@ import { AppBadge, AppButton, AppPageContainer, AppPageHeader, AppPagination, Ap
 import { tableColumns, tableExpansion } from "@techraq/ui-react/table-features";
 import { appToast, ConfirmDialog, deleteJobPosting, emptyJobPostingSearch, getJobPostingsList, RequirePermission, useHasPermission, type SearchJobPostingDto } from "@techraq-platform/platform";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Filter, SquarePen, Trash2 } from "lucide-react";
+import { Copy, Eye, Filter, SquarePen, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { jobPostingStatus, type JobPostingListItem, type JobPostingStatus } from "../../../model";
-import { deleteStaticJobPosting, staticJobPostings, USE_STATIC_JOB_DATA } from "../staticData";
 import { activeJobFilterCount, JobPostingFilters } from "./JobPostingFilters";
 
 const rowId = (r: JobPostingListItem) => String(r.entityId ?? r.jobCode ?? r.jobTitle);
@@ -33,6 +32,9 @@ function PipelineDetail({ job }: { job: JobPostingListItem }) {
       <AppBadge tone="warn">On hold {p.onHold}</AppBadge>
       <AppBadge tone="ok">Selected {p.selected}</AppBadge>
       <AppBadge tone="bad">Rejected {p.rejected}</AppBadge>
+      <AppButton iconOnly size="sm" variant="ghost" ariaLabel={`View interview pipeline for ${job.jobTitle}`} href={`/hyrio/job-postings/${job.entityId}/interview-pipeline`}>
+        <Eye aria-hidden="true" />
+      </AppButton>
     </AppStack>
   );
 }
@@ -52,7 +54,7 @@ export function JobPostingsPage() {
 
   const jobs = useQuery({
     queryKey: ["hyrio-job-postings", search],
-    queryFn: () => (USE_STATIC_JOB_DATA ? Promise.resolve(staticJobPostings(search)) : getJobPostingsList<JobPostingListItem>(search)),
+    queryFn: () => getJobPostingsList<JobPostingListItem>(search),
   });
 
   // The search box has its own field above the table, so the Filters button counts only the other filters.
@@ -96,19 +98,24 @@ export function JobPostingsPage() {
             header: "Actions",
             enableSorting: false,
             align: "center",
-            minSize: 150,
+            size: 140,
+            minSize: 140,
+            maxSize: 140,
             cell: ({ row }) => (
-              <AppStack direction="row" gap="sm" justify="center">
+              <div className="flex items-center justify-center gap-0.5 [--tr-button-height:2rem]">
                 <AppButton iconOnly size="sm" variant="ghost" ariaLabel={`Clone ${row.original.jobTitle}`} href={`/hyrio/job-postings/new?clone=${row.original.entityId}`}>
                   <Copy aria-hidden="true" />
                 </AppButton>
                 <AppButton iconOnly size="sm" variant="ghost" ariaLabel={`Edit ${row.original.jobTitle}`} href={`/hyrio/job-postings/${row.original.entityId}/edit`}>
                   <SquarePen aria-hidden="true" />
                 </AppButton>
+                <AppButton iconOnly size="sm" variant="ghost" ariaLabel={`View suitable candidates for ${row.original.jobTitle}`} href={`/hyrio/job-postings/${row.original.entityId}/candidates`}>
+                  <Eye aria-hidden="true" />
+                </AppButton>
                 <AppButton iconOnly size="sm" variant="ghost" ariaLabel={`Delete ${row.original.jobTitle}`} onClick={() => setDeleting(row.original)}>
                   <Trash2 aria-hidden="true" />
                 </AppButton>
-              </AppStack>
+              </div>
             ),
           } satisfies AppTableColumn<JobPostingListItem>,
         ]
@@ -201,8 +208,7 @@ export function JobPostingsPage() {
         confirmLabel="Delete"
         onConfirm={async () => {
           if (!deleting?.entityId) return;
-          if (USE_STATIC_JOB_DATA) deleteStaticJobPosting(deleting.entityId);
-          else await deleteJobPosting(deleting.entityId);
+          await deleteJobPosting(deleting.entityId);
           appToast.success("Job post deleted");
           await queryClient.invalidateQueries({ queryKey: ["hyrio-job-postings"] });
         }}

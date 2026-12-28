@@ -3,7 +3,6 @@ import { getJobPostingById, RequirePermission } from "@techraq-platform/platform
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { JobPostingEditor } from "../JobPostingEditor";
-import { staticJobPostingById, USE_STATIC_JOB_DATA } from "../staticData";
 import { emptyJobPosting, fromDetails, type JobPostingForm } from "../schema";
 
 /** Route /hyrio/job-postings/new: an empty form, or a copy of another job post when the URL has ?clone=<id>. */
@@ -17,7 +16,7 @@ export function JobPostingAddPage() {
     if (!cloneId) return;
     let live = true;
     setError(null);
-    (USE_STATIC_JOB_DATA ? Promise.resolve(staticJobPostingById(cloneId)) : getJobPostingById(cloneId))
+    getJobPostingById(cloneId)
       .then((raw) => live && setInitial(fromDetails(raw, true).form))
       .catch((e) => live && setError(e));
     return () => {

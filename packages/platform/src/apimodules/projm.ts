@@ -1,4 +1,90 @@
-import { apiGet, apiPost, apiPut } from "../apiconfig";
+import { apiDelete, apiGet, apiPost, apiPut, toQueryString } from "../apiconfig";
+
+interface CommandResult<T> {
+  isSuccess: boolean;
+  message: string | null;
+  result: T | null;
+}
+
+function requireCommandSuccess<T>(response: CommandResult<T>, resource = "milestone") {
+  if (!response.isSuccess) throw new Error(response.message || `The ${resource} request failed.`);
+}
+
+/** GET /pm/milestones?projectId=:id: all milestones for one project. */
+export async function getProjectMilestones<T>(projectId: number, signal?: AbortSignal): Promise<T[]> {
+  const response = await apiGet<CommandResult<T[]>>(`/pm/milestones${toQueryString({ projectId })}`, signal);
+  requireCommandSuccess(response);
+  if (!Array.isArray(response.result)) throw new Error("The milestone list response is invalid.");
+  return response.result;
+}
+
+/** GET /pm/milestones/:id: the latest values for a milestone. */
+export async function getMilestone<T>(id: number, signal?: AbortSignal): Promise<T> {
+  const response = await apiGet<CommandResult<T>>(`/pm/milestones/${id}`, signal);
+  requireCommandSuccess(response);
+  if (response.result == null) throw new Error("The milestone response is invalid.");
+  return response.result;
+}
+
+export async function createMilestone(body: unknown): Promise<void> {
+  requireCommandSuccess(await apiPost<CommandResult<never>>("/pm/milestones", body));
+}
+
+export async function updateMilestone(id: number, body: unknown): Promise<void> {
+  requireCommandSuccess(await apiPut<CommandResult<never>>(`/pm/milestones/${id}`, body));
+}
+
+export async function deleteMilestone(id: number): Promise<void> {
+  requireCommandSuccess(await apiDelete<CommandResult<never>>(`/pm/milestones/${id}`));
+}
+
+async function getRiskList<T>(path: string, signal?: AbortSignal): Promise<T[]> {
+  const response = await apiGet<CommandResult<T[]>>(path, signal);
+  requireCommandSuccess(response, "risk");
+  if (!Array.isArray(response.result)) throw new Error("The risk list response is invalid.");
+  return response.result;
+}
+
+export function getProjectRisks<T>(projectId: number, signal?: AbortSignal): Promise<T[]> {
+  return getRiskList<T>(`/pm/risks${toQueryString({ projectId })}`, signal);
+}
+
+export function searchProjectRisks<T>(projectId: number, searchText: string, signal?: AbortSignal): Promise<T[]> {
+  return getRiskList<T>(`/pm/risks/search${toQueryString({ projectId, searchText })}`, signal);
+}
+
+export function filterProjectRisks<T>(projectId: number, filters: { type: string | null; severity: string | null; status: string | null; ownerId: number | null }, signal?: AbortSignal): Promise<T[]> {
+  return getRiskList<T>(`/pm/risks/filter${toQueryString({ projectId, ...filters })}`, signal);
+}
+
+export async function getRisk<T>(id: number, signal?: AbortSignal): Promise<T> {
+  const response = await apiGet<CommandResult<T>>(`/pm/risks/${id}`, signal);
+  requireCommandSuccess(response, "risk");
+  if (response.result == null) throw new Error("The risk response is invalid.");
+  return response.result;
+}
+
+export async function createRisk(body: unknown): Promise<void> {
+  requireCommandSuccess(await apiPost<CommandResult<never>>("/pm/risks", body), "risk");
+}
+
+export async function updateRisk(id: number, body: unknown): Promise<void> {
+  requireCommandSuccess(await apiPut<CommandResult<never>>(`/pm/risks/${id}`, body), "risk");
+}
+
+export async function deleteRisk(id: number): Promise<void> {
+  requireCommandSuccess(await apiDelete<CommandResult<never>>(`/pm/risks/${id}`), "risk");
+}
+
+/** Active employee entity IDs are the owner IDs accepted by the risk API. */
+export async function getRiskOwners<T extends { entityId: number; name: string }>(signal?: AbortSignal): Promise<T[]> {
+  const response = await apiGet<CommandResult<{ employees: T[] }[]>>("/hyrio/Employees/GetActiveEmployees", signal);
+  requireCommandSuccess(response, "employee lookup");
+  if (!Array.isArray(response.result) || response.result.some((group) => !Array.isArray(group.employees))) throw new Error("The employee lookup response is invalid.");
+  const owners = response.result.flatMap((group) => group.employees);
+  if (owners.some((owner) => !Number.isSafeInteger(owner.entityId) || owner.entityId <= 0 || typeof owner.name !== "string")) throw new Error("The employee lookup contains an invalid owner.");
+  return owners;
+}
 
 export interface RoleDto {
   roleId: number;
@@ -101,4 +187,62 @@ export function updateRolePermission(id: number, request: UpdateRolePermissionRe
 /** PUT /pm/Roles/UpdatePermissions: updates or creates a role/module/action assignment. */
 export function upsertRolePermission(request: UpdateRolePermissionRequest): Promise<RolePermissionDto> {
   return apiPut<RolePermissionDto>("/pm/Roles/UpdatePermissions", request);
+}
+
+// --------------------------------------------------
+// Projects API
+// --------------------------------------------------
+
+export interface CreateProjectRequest {
+  name: string;
+  code: string;
+  description: string;
+  entityId: number;
+  objectives: string;
+  tags: string;
+  priority: string;
+  clientId: number;
+  status: string;
+  startDate: string; // yyyy-MM-dd
+  dueDate: string;
+  teamMembers: { userId: number; designation: number; startDate: string; endDate: string; allocation: number }[];
+}
+
+export interface ProjectDto {
+  projectId: number;
+  code: string;
+  name: string;
+  entityId: number;
+  entityName?: string | null;
+  clientId: number;
+  clientName?: string | null;
+  status: string;
+  priority: string;
+  startDate: string;
+  dueDate: string;
+  teams: unknown[];
+}
+
+/** POST /pm/projects/create: create a new project. */
+export function createProject(request: CreateProjectRequest): Promise<ProjectDto> {
+  return apiPost<ProjectDto>("/pm/projects/create", request);
+}
+
+
+/** GET /pm/projects/getAll: one page of projects. */
+export async function getProjects(pageSize = 10, pageNumber = 1, searchText = "", status: string | null = null, signal?: AbortSignal) {
+  const query = new URLSearchParams({ PageSize: String(pageSize), PageNumber: String(pageNumber) });
+  if (searchText) query.set("SearchText", searchText);
+  if (status) query.set("Status", status);
+  const res = await apiGet<{ items?: ProjectDto[]; data?: ProjectDto[]; totalCount: number }>(`/pm/projects/getAll?${query}`, signal);
+  return { items: res.items ?? res.data ?? [], totalCount: res.totalCount };
+}
+
+
+/** GET /pm/clients/getAll?entityId=: the clients of one entity. */
+export function getClients(entityId: number, signal?: AbortSignal) {
+  return apiGet<{ id: number; name: string }[]>(`/pm/clients/getAll?entityId=${entityId}`, signal);
+}
+export function getActiveEmployees<T = unknown>(): Promise<T[]> {
+  return apiGet<T[]>("/hyrio/Employees/GetActiveEmployees");
 }

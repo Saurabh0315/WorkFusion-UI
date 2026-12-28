@@ -1,5 +1,5 @@
 import type { ModuleManifest } from "@techraq-platform/platform";
-import { ClipboardList, History, KeyRound, Laptop, Server, UserCog } from "lucide-react";
+import { ClipboardList, History, Laptop, Server } from "lucide-react";
 
 /** Infra: Access Management (users, roles for every module) and Asset Management. API: /api/infra. */
 export const infraModule: ModuleManifest = {
@@ -14,8 +14,6 @@ export const infraModule: ModuleManifest = {
     { id: "infra-requests", label: "My requests", path: "requests", icon: ClipboardList },
     { id: "infra-inventory", label: "Server Inventory", path: "inventory", icon: Server, requires: "infra.assets.read" },
     { id: "infra-repairs", label: "Repair history", path: "repairs", icon: History, requires: "infra.repairs.read" },
-    { id: "infra-roles", label: "Roles", path: "roles", icon: KeyRound, requires: "infra.roles.read" },
-    { id: "infra-users", label: "Users", path: "users", icon: UserCog, requires: "infra.users.read" },
   ],
   routes: [
     { index: true, lazy: async () => ({ Component: (await import("./pages/asset/Assetlist")).AssetsPage }) },

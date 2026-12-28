@@ -39,6 +39,15 @@ export interface AssetListSearchDTO {
   subCategory: string;
   manufacturer: string;
   status: string;
+
+  // New search filters
+  categoryId?: number | null;
+  subCategoryId?: number | null;
+  employeeId?: string | null;
+  serviceTag?: string | null;
+  fromDate?: string | null;
+  toDate?: string | null;
+
   isExport: boolean;
 }
 
@@ -48,23 +57,102 @@ export interface AssetPaginationResultDto<T> {
   pageNumber: number;
   pageSize: number;
 }
-export interface AssetListSearchDTO {
-  pageNumber: number;
-  pageSize: number;
-  searchText: string;
-  entity: string;
-  assetCategory: string;
-  subCategory: string;
-  manufacturer: string;
-  status: string;
-  isExport: boolean;
+
+// --------------------------------------------------
+// Asset Master Dropdowns
+// --------------------------------------------------
+
+export interface AssetMasterDropdownItem {
+  id: number;
+  name: string;
 }
 
-export interface AssetPaginationResultDto<T> {
-  assets: T[];
+interface AssetMasterDropdownPage {
+  data: AssetMasterDropdownItem[];
   totalCount: number;
   pageNumber: number;
   pageSize: number;
+  totalPages: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
+}
+
+/** GET: retrieve all pages of asset master dropdown values. */
+export async function getAssetMasterDropdowns(
+  type: string,
+  parentId = 0,
+  signal?: AbortSignal
+): Promise<AssetMasterDropdownItem[]> {
+  const items: AssetMasterDropdownItem[] = [];
+  const pageSize = 100;
+
+  for (let pageNumber = 1; ; pageNumber++) {
+    const params = new URLSearchParams({
+      type,
+      pageNumber: String(pageNumber),
+      pageSize: String(pageSize),
+    });
+
+    if (parentId > 0) {
+      params.set("parentId", String(parentId));
+    }
+
+    const response = await apiGet<
+      AssetCommandResult<AssetMasterDropdownPage>
+    >(
+      `/common/getalldropdowns?${params.toString()}`,
+      signal
+    );
+
+    // Handle empty dropdown results
+    if (
+      !response.isSuccess &&
+      response.statusCode === 200 &&
+      response.message === "No data found." &&
+      response.result?.data?.length === 0
+    ) {
+      break;
+    }
+
+    // Handle actual API errors
+    if (!response.isSuccess || !response.result) {
+      throw new Error(
+        response.message || "Failed to load dropdown values."
+      );
+    }
+
+    const page = response.result;
+
+    if (!Array.isArray(page.data)) {
+      throw new Error("Invalid dropdown response.");
+    }
+
+    items.push(...page.data);
+
+    if (!page.hasNextPage || pageNumber >= page.totalPages) {
+      break;
+    }
+  }
+
+  return items;
+}
+/** POST: search and list assets with pagination. */
+export async function getAllAssetsSearched<T = unknown>(
+  searchDto: AssetListSearchDTO,
+  _signal: AbortSignal
+): Promise<PagedResult<T>> {
+
+  const response = await apiPost<AssetPaginationResultDto<T>>(
+    "/infra/assets/GetAllAssets",
+    searchDto
+  );
+
+  return {
+    items: response.assets ?? [],
+    totalCount: response.totalCount ?? 0,
+    page: response.pageNumber ?? 1,
+    pageSize: response.pageSize ?? 10,
+  };
 }
 // --------------------------------------------------
 // Asset Management
@@ -93,29 +181,32 @@ export async function getAllAssets<T = unknown>():
     pageSize: items.length || 25,
   };
 }
+// --------------------------------------------------
+// Export Assets
+// --------------------------------------------------
 
-/** POST: search and list assets with pagination, filters and search. */
-export async function getAllAssetsSearched<T = unknown>(
-  searchDto: AssetListSearchDTO,
-  _signal: AbortSignal
-): Promise<PagedResult<T>> {
-  const response = await apiPost<AssetPaginationResultDto<T>>(
-    "/infra/assets/GetAllAssets",
-    searchDto
+/** POST: export filtered assets to Excel. */
+export function exportAssets(
+  searchDto: AssetListSearchDTO
+): Promise<Blob> {
+
+  return apiPost<Blob>(
+    "/infra/assets/ExportAssets",
+    {
+      ...searchDto,
+      isExport: true,
+    },
+    {
+      responseType: "blob",
+    }
   );
-
-  return {
-    items: response.assets ?? [],
-    totalCount: response.totalCount ?? 0,
-    page: response.pageNumber ?? 1,
-    pageSize: response.pageSize ?? 10,
-  };
 }
 
 /** POST: create a new asset. */
 export function createAsset<T = unknown>(
   body: unknown
 ): Promise<T> {
+
   return apiPost<T>("/infra/assets", body);
 }
 
@@ -174,6 +265,7 @@ export function updateAsset<T = unknown>(
   id: string,
   body: unknown
 ): Promise<T> {
+
   return apiPut<T>(`/infra/assets/${id}`, body);
 }
 
@@ -181,6 +273,7 @@ export function updateAsset<T = unknown>(
 export function getAssetSummary<T = unknown>(
   signal?: AbortSignal
 ): Promise<T> {
+
   return apiGet<T>("/infra/assets/summary", signal);
 }
 
@@ -188,7 +281,11 @@ export function getAssetSummary<T = unknown>(
 export function returnAssetToStock(
   id: string
 ): Promise<void> {
-  return apiPost<void>(`/infra/assets/${id}/return`, {});
+
+  return apiPost<void>(
+    `/infra/assets/${id}/return`,
+    {}
+  );
 }
 
 // --------------------------------------------------
@@ -235,11 +332,15 @@ export function getAssetImage(
 export function deleteAssetImage<T = unknown>(
   id: string
 ): Promise<T> {
+
   return apiDelete<T>(`/infra/assets/${id}/image`);
 }
 
 /** DELETE: remove an asset. */
-export async function deleteAsset(id: string): Promise<void> {
+export async function deleteAsset(
+  id: string
+): Promise<void> {
+
   await apiDelete<void>(`/infra/assets/${id}`);
 }
 
@@ -251,5 +352,143 @@ export async function deleteAsset(id: string): Promise<void> {
 export function getRoles<T = unknown>(
   signal?: AbortSignal
 ): Promise<T> {
+
   return apiGet<T>("/infra/roles", signal);
+}
+
+// --------------------------------------------------
+// Employee Lookup for Asset Management
+// --------------------------------------------------
+
+export interface EmployeeLookupItem {
+  id: string;
+  employeeId: string;
+  name: string;
+  isActive: boolean;
+}
+
+export async function getEmployeesForAssetFilter():
+  Promise<EmployeeLookupItem[]> {
+
+  const response = await apiGet<{
+    isSuccess: boolean;
+    message: string;
+    result: {
+      employees: EmployeeLookupItem[];
+      totalCount: number;
+    };
+  }>("/hyrio/Employees/GetAllEmployees");
+
+  if (!response.isSuccess) {
+    throw new Error(
+      response.message || "Unable to retrieve employees."
+    );
+  }
+
+  return response.result?.employees ?? [];
+}
+// --------------------------------------------------
+// Asset Repair History
+// --------------------------------------------------
+
+export interface RepairHistorySearchDTO {
+  pageNumber: number;
+  pageSize: number;
+  categoryId?: number | null;
+  subCategoryId?: number | null;
+  assetId?: string | null;
+  statusIds?: number[];
+}
+
+export interface RepairHistoryListingDto {
+  repairHistoryId: string;
+  assetId: string;
+  assetNumber: string;
+  category: string;
+  subCategory: string;
+  issueType: string;
+  requestDate: string;
+  resolvedDate: string | null;
+  assignedTo: string | null;
+  status: string;
+}
+
+export interface RepairHistoryPaginationResultDto {
+  repairHistories: RepairHistoryListingDto[];
+  totalCount: number;
+  pageNumber: number;
+  pageSize: number;
+}
+
+/** POST: retrieve repair history with pagination. */
+export async function getAllRepairHistories(
+  searchDto: RepairHistorySearchDTO,
+  _signal?: AbortSignal
+): Promise<PagedResult<RepairHistoryListingDto>> {
+
+  const response =
+    await apiPost<RepairHistoryPaginationResultDto>(
+      "/infra/assetrepairhistory/GetAllRepairHistories",
+      searchDto
+    );
+
+  return {
+    items: response.repairHistories ?? [],
+    totalCount: response.totalCount ?? 0,
+    page: response.pageNumber ?? 1,
+    pageSize: response.pageSize ?? 10,
+  };
+}
+
+// Repair history details and row actions
+export interface RepairUpdateBody {
+  issueTypeId: number;
+  requestDate: string;
+  requestRemarks: string | null;
+  vendorId: number | null;
+  assignDate: string | null;
+  estimateDate: string | null;
+  priorityId: number | null;
+  assignmentRemarks: string | null;
+  assignedUserId: string | null;
+  isWarrantyCovered: boolean | null;
+  statusId: number;
+  resolvedDate: string | null;
+}
+
+export interface RepairDetails extends RepairUpdateBody {
+  repairHistoryId: string;
+  assetId: string;
+  imageName: string | null;
+}
+
+function repairUrl(id: string) {
+  return "/infra/assetrepairhistory/" + encodeURIComponent(id);
+}
+
+function readRepair(response: AssetCommandResult<RepairDetails>, id: string) {
+  if (!response.isSuccess ||
+      response.result?.repairHistoryId?.toLowerCase() !== id.toLowerCase()) {
+    throw new Error(response.message || "Unexpected repair response.");
+  }
+  return response.result;
+}
+
+export async function getRepairById(id: string, signal?: AbortSignal) {
+  return readRepair(await apiGet<AssetCommandResult<RepairDetails>>(
+    repairUrl(id), signal
+  ), id);
+}
+
+export async function updateRepair(id: string, body: RepairUpdateBody) {
+  return readRepair(await apiPut<AssetCommandResult<RepairDetails>>(
+    repairUrl(id), body
+  ), id);
+}
+
+export async function deleteRepair(id: string) {
+  const response = await apiDelete<AssetCommandResult<unknown>>(repairUrl(id));
+  if (!response.isSuccess) {
+    throw new Error(response.message || "Unable to delete repair.");
+  }
 }

@@ -8,7 +8,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 
 type PagedQuery<T> = ReturnType<typeof usePagedQuery<T>>;
 type Paged<T> = Omit<PagedQuery<T>, "query"> & {
-  query: Pick<PagedQuery<T>["query"], "data" | "error" | "isPending" | "refetch">;
+  query: Pick<PagedQuery<T>["query"], "data" | "error" | "isPending"> & { refetch: () => Promise<unknown> };
 };
 
 export interface DataTableProps<T> {
@@ -41,6 +41,10 @@ export interface DataTableProps<T> {
   actions?: (row: T) => RowAction[];
   /** False turns off drag-to-resize so the columns fill the panel's width (default true). */
   resizable?: boolean;
+  /** Search and filter controls inside the panel, above the table. */
+  toolbar?: ReactNode;
+  /** Hide an unnecessary pager while retaining access to a non-default page size. */
+  hideSinglePagePagination?: boolean;
 }
 
 export interface RowAction {
@@ -74,7 +78,7 @@ const fillFeatures = { columns: tableColumns({ resizing: false }) };
  *
  * The header look comes from the table tokens in apps/shell/src/index.css, so it follows the theme.
  */
-export function DataTable<T>({ id, label, columns, paged, getRowId, getRowLabel, emptyState, density = "spacious", pageSizeOptions = [10, 25, 50], itemName = "results", title, getRowTone, actions, resizable = true }: DataTableProps<T>) {
+export function DataTable<T>({ id, label, columns, paged, getRowId, getRowLabel, emptyState, density = "spacious", pageSizeOptions = [10, 25, 50], itemName = "results", title, getRowTone, actions, resizable = true, toolbar, hideSinglePagePagination = false }: DataTableProps<T>) {
   const { query, server } = paged;
   const allColumns: readonly AppTableColumn<T>[] = actions
     ? [
@@ -106,6 +110,7 @@ export function DataTable<T>({ id, label, columns, paged, getRowId, getRowLabel,
 
   return (
     <AppPanel title={title} flush>
+      {toolbar}
       <AppTable<T>
         id={id}
         label={label}
@@ -127,7 +132,7 @@ export function DataTable<T>({ id, label, columns, paged, getRowId, getRowLabel,
         {...(actions ? { initialState: { columnPinning: { right: ["actions"] } } } : {})}
       />
       {/* The pager is compact: smaller control height and padding than the form fields (tokens set on the wrapper). */}
-      {total > 0 ? (
+      {total > 0 && (!hideSinglePagePagination || pageCount > 1 || server.pageSize !== pageSizeOptions[0]) ? (
         <div className="border-t border-border bg-(--tr-surface-muted) px-4 py-2.5 [--tr-button-height:2rem] [--tr-control-height:2rem] [--tr-control-padding-x:0.625rem]">
           <AppStack direction="row" justify="between" align="center" wrap gap="md">
             <AppText variant="muted">

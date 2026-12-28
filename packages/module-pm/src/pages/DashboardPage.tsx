@@ -17,7 +17,7 @@ export function DashboardPage() {
         title="Project dashboard"
         size="display"
         subtitle={`Welcome, ${me.displayName}. Portfolio health across active projects.`}
-        actions={<AppButton href="/pm/projects" variant="outline">All projects</AppButton>}
+        actions={<AppButton href="/pm/projects" variant="outline">All  projects</AppButton>}
       />
       <RequirePermission permission="pm.projects.read">
         <AppStack gap="lg">
