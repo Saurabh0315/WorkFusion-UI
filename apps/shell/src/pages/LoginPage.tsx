@@ -1,18 +1,10 @@
-import { AppAlert, AppButton, AppCheckbox, AppDivider, AppForm, AppFormField, AppHeading, AppLink, AppPasswordInput, AppStack, AppText, AppTextBox, useAppForm } from "@techraq/ui-react";
-import { Briefcase, FolderKanban, Grid2x2, Layers, LayoutGrid, ShieldCheck, Server } from "lucide-react";
+import { AppAlert, AppButton, AppDivider, AppHeading, AppStack, AppText } from "@techraq/ui-react";
+import { Briefcase, FolderKanban, Layers, LayoutGrid, ShieldCheck, Server } from "lucide-react";
 import { apiGet } from "@techraq-platform/platform";
 import { useEffect, useState, type ReactNode } from "react";
 import type { SignInConfig } from "../auth/auth";
 import { PasswordSignIn } from "./PasswordSignIn"; // PasswordLogin
-import { z } from "zod";
 import { useAuthSession } from "../layout/session";
-
-const schema = z.object({
-  email: z.email("Work email: enter an address like name@techraq.com."),
-  password: z.string().min(1, "Password: enter your password."),
-  keepSignedIn: z.boolean(),
-});
-type Values = z.infer<typeof schema>;
 
 interface Workspace {
   id: string;
@@ -145,93 +137,14 @@ function EntraSignIn() {
   );
 }
 
-/** The sign-in screen: shown by the shell for every address while the user is signed out. */
+/** The sign-in screen: shown by the shell for every address until the API has accepted the user. */
 export function LoginPage() {
-  const session = useAuthSession();
-
-  if (session.mode === "entra") {
-    return (
-      <div className="grid h-dvh bg-background lg:grid-cols-[5fr_7fr] lg:overflow-hidden">
-        <Showcase />
-        <main className="flex items-center justify-center overflow-y-auto p-8">
-          <div className="w-full max-w-lg">
-            <EntraSignIn />
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  return <DevSignIn />;
-}
-
-/** Development mode: the mock sign-in (no Entra). */
-function DevSignIn() {
-  const session = useAuthSession();
-
-  const form = useAppForm<Values>({
-    id: "login",
-    schema,
-    defaultValues: { email: "", password: "", keepSignedIn: true },
-    // Mock sign-in: the API has no credentials endpoint yet. A real call goes here and throws the problem on failure.
-    onSubmit: async () => {
-      await session.signIn();
-    },
-  });
-
   return (
     <div className="grid h-dvh bg-background lg:grid-cols-[5fr_7fr] lg:overflow-hidden">
       <Showcase />
       <main className="flex items-center justify-center overflow-y-auto p-8">
         <div className="w-full max-w-lg">
-          <AppStack gap="lg">
-            <AppStack gap="sm">
-              <AppHeading level={2} size="display">
-                Welcome back
-              </AppHeading>
-              <AppText variant="muted">Sign in with your TechRAQ account to continue.</AppText>
-            </AppStack>
-
-            <AppAlert tone="warning" title="Development sign-in">
-              No Microsoft account or WorkFusion user is checked here: anyone gets in. For real Microsoft sign-in set
-              VITE_AUTH_MODE=entra in apps/shell/.env.local and restart npm run dev.
-            </AppAlert>
-
-            <AppButton variant="outline" fullWidth startIcon={<Grid2x2 aria-hidden="true" />} onClick={() => void session.signIn()}>
-              Continue (development, no Microsoft check)
-            </AppButton>
-
-            <div className="flex items-center gap-3">
-              <div className="flex-1">
-                <AppDivider decorative />
-              </div>
-              <AppText variant="muted">or sign in with email</AppText>
-              <div className="flex-1">
-                <AppDivider decorative />
-              </div>
-            </div>
-
-            <AppForm form={form} layout="vertical" hideActions>
-              <AppFormField size={12}>
-                <AppTextBox {...form.field.text("email")} inputType="email" label="Work email" autoComplete="username" placeholder="name@techraq.com" required />
-              </AppFormField>
-              <AppFormField size={12}>
-                <AppPasswordInput {...form.field.text("password")} label="Password" autoComplete="current-password" required />
-              </AppFormField>
-              <AppFormField size={12}>
-                <AppStack direction="row" justify="between" align="center">
-                  <AppCheckbox {...form.field.checkbox("keepSignedIn")} label="Keep me signed in" />
-                  <AppLink href="/forgot-password">Forgot password?</AppLink>
-                </AppStack>
-              </AppFormField>
-            </AppForm>
-
-            <AppButton type="submit" form="login" fullWidth loading={form.isSubmitting}>
-              Sign in
-            </AppButton>
-
-            <AppAlert tone="info">Access is role-based. Your workspace opens according to the role assigned by IT.</AppAlert>
-          </AppStack>
+          <EntraSignIn />
         </div>
       </main>
     </div>
