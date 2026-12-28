@@ -221,6 +221,9 @@ export interface ProjectDto {
   startDate: string;
   dueDate: string;
   teams: unknown[];
+  description?: string | null;
+objectives?: string | null;
+tags?: string | null;
 }
 
 /** POST /pm/projects/create: create a new project. */
@@ -245,4 +248,36 @@ export function getClients(entityId: number, signal?: AbortSignal) {
 }
 export function getActiveEmployees<T = unknown>(): Promise<T[]> {
   return apiGet<T[]>("/hyrio/Employees/GetActiveEmployees");
+}
+export interface UpdateProjectRequest {
+  name: string;
+  code: string;
+  description: string;
+  entityId: number;
+  clientId: number;
+  objectives: string;
+  tags: string;
+  priority: string;
+  status: string;
+  startDate: string;
+  dueDate: string;
+  teamMembers: CreateProjectRequest["teamMembers"];
+}
+
+export function getProjectById(projectId: number, signal?: AbortSignal) {
+  return apiGet<ProjectDto>(`/pm/projects/getById/${projectId}`, signal);
+}
+
+/** GET /pm/teams/getByProject/{id}: the project's team members. */
+export async function getProjectTeam(projectId: number, signal?: AbortSignal) {
+  type Member = CreateProjectRequest["teamMembers"][number];
+  const res = await apiGet<{ items?: Member[]; data?: Member[] }>(`/pm/teams/getByProject/${projectId}?pageNumber=1&pageSize=100`, signal);
+  return res.items ?? res.data ?? [];
+}
+export function updateProject(projectId: number, request: UpdateProjectRequest): Promise<ProjectDto> {
+  return apiPut<ProjectDto>(`/pm/projects/update/${projectId}`, request);
+}
+
+export function deleteProject(projectId: number): Promise<void> {
+  return apiDelete(`/pm/projects/delete/${projectId}`);
 }

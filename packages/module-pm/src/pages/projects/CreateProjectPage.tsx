@@ -1,11 +1,11 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AppActionsBar, AppButton, AppGrid, AppGridItem, AppKeyValue, AppPageContainer, AppPageHeader, AppPanel, AppStack, AppTagInput, AppText } from "@techraq/ui-react";
-import { ApiError, appToast, createProject, fieldColumns, FormDateField, FormSelect, FormTextField, getActiveEmployees, getAssetMasterDropdowns, getClients, RequirePermission } from "@techraq-platform/platform";
+import { ApiError, appToast, createProject, fieldColumns, FormDateField, FormSelect, FormTextField, getActiveEmployees, getAssetMasterDropdowns, getClients, getProjectById, getProjectTeam, RequirePermission, updateProject } from "@techraq-platform/platform";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, CirclePlus, Trash2 } from "lucide-react";
 import { useEffect } from "react";
 import { Controller, useFieldArray, useForm, useWatch } from "react-hook-form";
-import { useNavigate } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { autoProjectId, PROJECT_PRIORITIES, PROJECT_STATUSES } from "./model";
 import { createProjectSchema, emptyMember, emptyProject, type CreateProjectForm } from "./schema";
 
@@ -21,35 +21,63 @@ const useLookup = (type: string) =>
 export function CreateProjectPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { control, handleSubmit, formState, setValue } = useForm<CreateProjectForm>({ resolver: zodResolver(createProjectSchema), defaultValues: emptyProject(), mode: "onTouched" });
+  const projectId = Number(useParams().projectId) || 0;
+  const isEdit = projectId > 0;
+
+  const existing = useQuery({
+    queryKey: ["pm-project", projectId],
+    enabled: isEdit,
+    gcTime: 0,
+    queryFn: async ({ signal }): Promise<CreateProjectForm> => {
+      const [p, team] = await Promise.all([getProjectById(projectId, signal), getProjectTeam(projectId, signal)]);
+      return {
+        entityId: String(p.entityId),
+        clientId: String(p.clientId),
+        name: p.name,
+        code: p.code,
+        description: p.description ?? "",
+        objectives: p.objectives ?? "",
+        tags: p.tags ? p.tags.split(",").map((t) => t.trim()).filter(Boolean) : [],
+        priority: p.priority as CreateProjectForm["priority"],
+        status: p.status,
+        startDate: p.startDate,
+        dueDate: p.dueDate,
+        teamMembers: team.map((m) => ({ userId: String(m.userId), designation: String(m.designation), startDate: m.startDate, endDate: m.endDate, allocation: String(m.allocation) })),
+      };
+    },
+  });
+
+  const { control, handleSubmit, formState, setValue } = useForm<CreateProjectForm>({ resolver: zodResolver(createProjectSchema), defaultValues: emptyProject(), values: existing.data, resetOptions: { keepDirtyValues: true }, mode: "onTouched" });
   const { fields, append, remove } = useFieldArray({ control, name: "teamMembers" });
   const v = useWatch({ control });
 
   const entities = useLookup("EntityName");
   const designations = useLookup("Designation");
-
   const clients = useQuery({
-  queryKey: ["pm-clients", v.entityId],
-  enabled: !!v.entityId,
-  queryFn: async ({ signal }) => (await getClients(Number(v.entityId), signal)).map((c) => ({ id: String(c.id), name: c.name })),
-});
- const users = useQuery({
-  queryKey: ["pm-users"],
-  queryFn: async () => {
-    const body: any = await getActiveEmployees();
-    const rows: { entityId: number; name: string }[] = body?.result?.[0]?.employees ?? [];
-    return rows.map((e) => ({ id: String(e.entityId), name: e.name }));
-  },
-});
-  // A client belongs to one entity, so changing the entity clears the client.
-  useEffect(() => setValue("clientId", ""), [v.entityId, setValue]);
+    queryKey: ["pm-clients", v.entityId],
+    enabled: !!v.entityId,
+    queryFn: async ({ signal }) => (await getClients(Number(v.entityId), signal)).map((c) => ({ id: String(c.id), name: c.name })),
+  });
+  const users = useQuery({
+    queryKey: ["pm-users"],
+    queryFn: async () => {
+      const body: any = await getActiveEmployees();
+      const rows: { entityId: number; name: string }[] = body?.result?.[0]?.employees ?? [];
+      return rows.map((e) => ({ id: String(e.entityId), name: e.name }));
+    },
+  });
+
+  // Clear the client only if it does not belong to the chosen entity.
+  useEffect(() => {
+    if (v.clientId && clients.data && !clients.data.some((c) => c.id === v.clientId)) setValue("clientId", "");
+  }, [clients.data, v.clientId, setValue]);
 
   const byId = (list: { id: string; name: string }[] = []) => list.map((i) => ({ value: i.id, label: i.name }));
 
   const create = handleSubmit(
     async (f) => {
       try {
-        await createProject({
+        const request = {
           name: f.name.trim(),
           code: (f.code || autoProjectId(f.name)).toUpperCase(),
           description: f.description,
@@ -68,12 +96,14 @@ export function CreateProjectPage() {
             endDate: m.endDate!,
             allocation: Number(m.allocation),
           })),
-        });
+        };
+        if (isEdit) await updateProject(projectId, request);
+        else await createProject(request);
         await queryClient.invalidateQueries({ queryKey: ["pm-projects"] });
-        appToast.success("Project created", { description: f.name });
+        appToast.success(isEdit ? "Project updated" : "Project created", { description: f.name });
         navigate(LIST_PATH);
       } catch (error) {
-        appToast.error("Failed to create project", { description: error instanceof ApiError ? (error.detail ?? error.message) : error instanceof Error ? error.message : "Project creation failed." });
+        appToast.error(isEdit ? "Failed to update project" : "Failed to create project", { description: error instanceof ApiError ? (error.detail ?? error.message) : error instanceof Error ? error.message : "Saving the project failed." });
       }
     },
     () => appToast.warning("Please fix the highlighted fields", { id: "project-invalid" }),
@@ -84,7 +114,7 @@ export function CreateProjectPage() {
 
   return (
     <AppPageContainer width="wide">
-      <AppPageHeader title="Create project" subtitle="The project code is generated from the name if you leave it empty." backHref={LIST_PATH} backLabel="Back to projects" />
+      <AppPageHeader title={isEdit ? "Edit project" : "Create project"} subtitle={isEdit ? "The project code cannot be changed." : "The project code is generated from the name if you leave it empty."} backHref={LIST_PATH} backLabel="Back to projects" />
       <RequirePermission permission="pm.projects.write">
         <form noValidate onSubmit={(e) => void create(e)}>
           <AppGrid columns={12}>
@@ -95,7 +125,7 @@ export function CreateProjectPage() {
                     <AppGridItem span={half}><FormSelect control={control} name="entityId" label="Entity Name" options={byId(entities.data)} placeholder="Select" required /></AppGridItem>
                     <AppGridItem span={half}><FormSelect control={control} name="clientId" label="Client Name" options={byId(clients.data)} placeholder="Select" searchable required /></AppGridItem>
                     <AppGridItem span={half}><FormTextField control={control} name="name" inputType="text" label="Project name" required /></AppGridItem>
-                    <AppGridItem span={half}><FormTextField control={control} name="code" inputType="text" label="Project code" placeholder={autoProjectId(v.name ?? "") || "Auto"} maxLength={20} /></AppGridItem>
+                    <AppGridItem span={half}><FormTextField control={control} name="code" inputType="text" label="Project code" placeholder={autoProjectId(v.name ?? "") || "Auto"} maxLength={20} disabled={isEdit} /></AppGridItem>
                     <AppGridItem span={fieldColumns.full}><FormTextField control={control} name="description" inputType="multiline" minRows={3} label="Description" /></AppGridItem>
                     <AppGridItem span={fieldColumns.full}><FormTextField control={control} name="objectives" inputType="multiline" minRows={3} label="Objectives" /></AppGridItem>
                     <AppGridItem span={fieldColumns.full}>
@@ -107,7 +137,7 @@ export function CreateProjectPage() {
                 <AppPanel title="Dates and status" headingLevel={2}>
                   <AppGrid columns={12}>
                     <AppGridItem span={half}><FormSelect control={control} name="priority" label="Priority" options={options(PROJECT_PRIORITIES)} /></AppGridItem>
-                    <AppGridItem span={half}><FormSelect control={control} name="status" label="Status" options={options(PROJECT_STATUSES)} /></AppGridItem>
+                    <AppGridItem span={half}><FormSelect control={control} name="status" label="Status" options={options([...new Set([...PROJECT_STATUSES, ...(v.status ? [v.status] : [])])])} /></AppGridItem>
                     <AppGridItem span={half}><FormDateField control={control} name="startDate" label="Start date" required /></AppGridItem>
                     <AppGridItem span={half}><FormDateField control={control} name="dueDate" label="Due date" required /></AppGridItem>
                   </AppGrid>
@@ -140,7 +170,7 @@ export function CreateProjectPage() {
 
                 <AppActionsBar>
                   <AppButton variant="outline" href={LIST_PATH}>Cancel</AppButton>
-                  <AppButton type="submit" disabled={formState.isSubmitting} startIcon={<Check aria-hidden="true" />}>Create project</AppButton>
+                  <AppButton type="submit" disabled={formState.isSubmitting || (isEdit && !existing.data)} startIcon={<Check aria-hidden="true" />}>{isEdit ? "Save changes" : "Create project"}</AppButton>
                 </AppActionsBar>
               </AppStack>
             </AppGridItem>

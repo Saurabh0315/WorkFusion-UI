@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PROJECT_PRIORITIES, PROJECT_STATUSES } from "./model";
+import { PROJECT_PRIORITIES } from "./model";
 
 const member = z.object({
   userId: z.string().min(1, "Select a user."),
@@ -19,7 +19,7 @@ export const createProjectSchema = z
     objectives: z.string(),
     tags: z.array(z.string()),
     priority: z.enum(PROJECT_PRIORITIES),
-    status: z.enum(PROJECT_STATUSES),
+    status: z.string().min(1, "Select a status."),
     startDate: z.string().nullable().refine((v) => !!v, "Choose a start date."),
     dueDate: z.string().nullable().refine((v) => !!v, "Choose a due date."),
     teamMembers: z.array(member),
