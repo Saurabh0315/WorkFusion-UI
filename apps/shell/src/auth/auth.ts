@@ -179,9 +179,12 @@ async function startEntraAuth(): Promise<AuthSession> {
     signedIn: true,
     user,
     signIn: async () => {},
+    // Signs out of WorkFusion only: this app's tokens are cleared and the login page shows. The Microsoft session in the
+    // browser stays, so Outlook, Teams etc. stay signed in (msal.logoutRedirect would sign out of all of them).
     signOut: () => {
       storeConfig(null);
-      void msal.logoutRedirect({ account });
+      setTokenProvider(async () => null);
+      void msal.clearCache({ account }).finally(() => window.location.assign("/"));
     },
   };
 }
