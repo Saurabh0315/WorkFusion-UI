@@ -109,6 +109,11 @@ export async function apiPost<T>(url: string, body?: unknown, options?: RequestO
   return (await client.post<T>(url, body, options)).data;
 }
 
+/** PATCH: partially update a resource or run an action. */
+export async function apiPatch<T>(url: string, body?: unknown, options?: RequestOptions): Promise<T> {
+  return (await client.patch<T>(url, body, options)).data;
+}
+
 /** PUT: replace or update a resource. */
 export async function apiPut<T>(url: string, body?: unknown, options?: RequestOptions): Promise<T> {
   return (await client.put<T>(url, body, options)).data;
