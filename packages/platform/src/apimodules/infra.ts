@@ -440,6 +440,17 @@ export async function getAllRepairHistories(
   };
 }
 
+/** Download all repairs matching the applied listing filters. */
+export function exportRepairHistories(
+  searchDto: RepairHistorySearchDTO
+): Promise<Blob> {
+  return apiPost<Blob>(
+    "/infra/assetrepairhistory/ExportRepairHistories",
+    { ...searchDto, isExport: true },
+    { responseType: "blob" }
+  );
+}
+
 // Repair history details and row actions
 export interface RepairUpdateBody {
   issueTypeId: number;
