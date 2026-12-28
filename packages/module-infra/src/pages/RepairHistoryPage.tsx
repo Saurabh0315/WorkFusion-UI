@@ -23,6 +23,7 @@ import {
   useHasPermission,
   type usePagedQuery,
   getAllRepairHistories,
+  exportRepairHistories,
   getRepairById,
   updateRepair,
   deleteRepair,
@@ -39,7 +40,7 @@ import {
   keepPreviousData,
 } from "@tanstack/react-query";
 
-import { RotateCcw, Search, Pencil, Trash2 } from "lucide-react";
+import { FileSpreadsheet, RotateCcw, Search, Pencil, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router";
 
 // --------------------------------------------------
@@ -526,6 +527,30 @@ export function RepairHistoryPage() {
 
   const totalCount = query.data?.totalCount ?? 0;
 
+  const excelExport = useMutation({
+    retry: false,
+    mutationFn: async (applied: RepairHistorySearchDTO) => {
+      const file = await exportRepairHistories(applied);
+      if (!file.size || (await file.slice(0, 2).text()) !== "PK") {
+        throw new Error("Invalid Excel response.");
+      }
+
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      try {
+        link.href = url;
+        const date = new Date().toISOString().slice(0, 10).replace(/-/g, "");
+        link.download = `RepairHistory_${date}.xlsx`;
+        document.body.appendChild(link);
+        link.click();
+      } finally {
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+      }
+    },
+    onError: () => toast.error("Unable to export repair history. Please try again."),
+  });
+
   const deletion = useMutation({
     mutationFn: (id: string) => deleteRepair(id),
     retry: false,
@@ -798,6 +823,20 @@ export function RepairHistoryPage() {
                   startIcon={<Search aria-hidden="true" />}
                 >
                   Search
+                </AppButton>
+
+                <AppButton
+                  type="button"
+                  variant="outline"
+                  startIcon={<FileSpreadsheet aria-hidden="true" />}
+                  loading={excelExport.isPending}
+                  disabled={
+                    excelExport.isPending || query.isFetching ||
+                    query.isPlaceholderData || query.isError || totalCount === 0
+                  }
+                  onClick={() => excelExport.mutate(searchDto)}
+                >
+                  Export Excel
                 </AppButton>
               </AppStack>
             </AppStack>

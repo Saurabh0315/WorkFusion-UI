@@ -4,60 +4,23 @@ import { currentUser } from "../currentUser";
 import { startPasswordSession } from "./passwordAuth"; // PasswordLogin
 
 export interface AuthSession {
-  mode: "dev" | "entra";
-  /** False on the login page: development mode before sign-in, or Entra before / after a refused sign-in. */
+  mode: "entra";
+  /**
+   * True only after the API has accepted the person (GET /api/identity/me answered for their Microsoft or password
+   * token). While false, every address shows the login page and no other screen.
+   */
   signedIn: boolean;
-  /** Entra: the signed-in user from GET /api/identity/me. Development: not set (the shell uses the demo user). */
+  /** The signed-in user from GET /api/identity/me. */
   user?: Me;
-  /** Why the last Entra sign-in was refused (e.g. "Your WorkFusion account is inactive."), shown on the login page. */
+  /** Why the last sign-in was refused (e.g. "Your WorkFusion account is inactive."), shown on the login page. */
   error?: string;
-  /** Development: mock sign-in. Entra: opens Microsoft sign-in ("Sign in with Microsoft"). */
+  /** Opens Microsoft sign-in ("Sign in with Microsoft"). */
   signIn: () => Promise<void>;
   signOut: () => void;
 }
 
-// ---------------------------------------------------------------------------------------------
-// Development mode
-// ---------------------------------------------------------------------------------------------
-
-/** Where the development sign-in keeps its token. */
-const TOKEN_KEY = "wf-token";
-
-const readToken = (): string | null => {
-  try {
-    return localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
-};
-
-/**
- * Development: signing in stores a random token in localStorage (no backend call yet); the token is
- * what makes the user "signed in" and is sent as the bearer token.
- */
-function startDevAuth(): AuthSession {
-  setTokenProvider(async () => readToken());
-  return {
-    mode: "dev",
-    signedIn: readToken() !== null,
-    signIn: async () => {
-      try {
-        localStorage.setItem(TOKEN_KEY, crypto.randomUUID());
-      } catch {
-        /* storage unavailable: nothing is stored */
-      }
-      window.location.assign("/");
-    },
-    signOut: () => {
-      try {
-        localStorage.removeItem(TOKEN_KEY);
-      } catch {
-        /* storage unavailable: nothing to clear */
-      }
-      window.location.assign("/");
-    },
-  };
-}
+/** The development sign-in (any email, no check) stored its token here; it is removed so it can't linger. */
+const OLD_DEV_TOKEN_KEY = "wf-token";
 
 // ---------------------------------------------------------------------------------------------
 // Entra mode: one "Sign in with Microsoft" button for every company (TechRAQ, ALTN, ...). One multi-tenant app
@@ -216,19 +179,37 @@ async function startEntraAuth(): Promise<AuthSession> {
     signedIn: true,
     user,
     signIn: async () => {},
+    // Signs out of WorkFusion only: this app's tokens are cleared and the login page shows. The Microsoft session in the
+    // browser stays, so Outlook, Teams etc. stay signed in (msal.logoutRedirect would sign out of all of them).
     signOut: () => {
       storeConfig(null);
-      void msal.logoutRedirect({ account });
+      setTokenProvider(async () => null);
+      void msal.clearCache({ account }).finally(() => window.location.assign("/"));
     },
   };
 }
 
 /**
- * "dev" = mock sign-in that checks NOTHING (no Microsoft account, no dbo.Users): anyone gets in. It is used only
- * when VITE_AUTH_MODE=dev in `npm run dev`. A production build (`npm run build`) always uses Entra, so a missing or
- * wrong setting can never ship an open login.
+ * Every build and every machine, whatever its .env says, signs in for real: Microsoft or email + password, and in
+ * both cases the API must accept the person (GET /api/identity/me) before any screen other than the login page shows.
+ * If the API can't be reached, the login page shows with the reason instead of letting anyone in.
  */
 export async function startAuth(): Promise<AuthSession> {
-  const mode = import.meta.env.PROD ? "entra" : (import.meta.env.VITE_AUTH_MODE ?? "dev");
-  return mode === "entra" ? startEntraAuth() : startDevAuth();
+  try {
+    localStorage.removeItem(OLD_DEV_TOKEN_KEY);
+  } catch {
+    /* storage unavailable: nothing to clear */
+  }
+  try {
+    return await startEntraAuth();
+  } catch {
+    setTokenProvider(async () => null);
+    return {
+      mode: "entra",
+      signedIn: false,
+      error: "WorkFusion can't reach the server right now. Please try again in a moment.",
+      signIn: () => startEntraSignIn(),
+      signOut: () => {},
+    };
+  }
 }

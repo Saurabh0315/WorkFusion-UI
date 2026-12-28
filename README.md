@@ -82,7 +82,7 @@ workspace data remains local.
 | --- | --- | --- |
 | `VITE_API_PROXY_TARGET` | dev | Where `/api` is forwarded |
 | `VITE_API_BASE_URL` | build | The API's public URL, for example `https://api.platform.techraq.com`. Leave it empty when the API is on the same origin under `/api`. The API must list this app's origin in `Cors:AllowedOrigins`. |
-| `VITE_AUTH_MODE` | both | `dev` (no sign-in; the API is in Development mode) or `entra` |
+| `VITE_AUTH_MODE` | — | No longer used: every machine signs in for real (Microsoft or email + password, checked by the API). |
 | `VITE_ENTRA_CLIENT_ID`, `VITE_ENTRA_TENANT_ID`, `VITE_ENTRA_API_SCOPE` | entra | SPA app registration and the API scope (`api://<api-client-id>/access_as_user`) |
 
 ## Deploy

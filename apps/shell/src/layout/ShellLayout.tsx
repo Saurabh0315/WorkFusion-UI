@@ -141,7 +141,7 @@ export function ShellLayout() {
               session.signOut();
             } },
         ]}
-        sidebarFooter={<span className="text-xs">TechRaq Platform · {session.mode === "dev" ? "Development sign-in" : "Entra ID"}</span>}
+        sidebarFooter={<span className="text-xs">TechRaq Platform · Entra ID</span>}
       >
         <AppErrorBoundary scope="page" resetKeys={[location.pathname]}>
           <Outlet />
