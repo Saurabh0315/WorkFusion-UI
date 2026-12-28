@@ -7,7 +7,7 @@ import type { ActivityArea, Workspace } from "./types";
 /** The open projects' workspaces, kept in memory (seeded the first time a project is opened). */
 const store = new Map<string, Workspace>();
 
-const workspaceOf = (p: ProjectDetail, today: string) => {
+export const workspaceOf = (p: ProjectDetail, today: string) => {
   let ws = store.get(p.id);
   if (!ws) {
     ws = seedWorkspace(p, today);

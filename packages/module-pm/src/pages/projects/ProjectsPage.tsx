@@ -5,6 +5,7 @@ import { CirclePlus, Filter } from "lucide-react";
 import { useState } from "react";
 import { statusTone, type ProjectStatus } from "./model";
 import { activeProjectFilterCount, emptyProjectFilters, ProjectFilters, type ProjectFilterValues } from "./ProjectFilters";
+import { ProjectRowActions } from "./ProjectRowActions";
 
 const columns: AppTableColumn<ProjectDto>[] = [
   { id: "code", header: "Code", accessorKey: "code", enableSorting: false, minSize: 100 },
@@ -17,6 +18,7 @@ const columns: AppTableColumn<ProjectDto>[] = [
   { id: "dueDate", header: "Due date", accessorKey: "dueDate", format: FormatDataType.Date, enableSorting: false, minSize: 120 },
   // Restore when the API fills teams.
   // { id: "team", header: "Team", enableSorting: false, minSize: 90, cell: ({ row }) => row.original.teams?.length ?? 0 },
+  { id: "action", header: "Action", enableSorting: false, minSize: 110, cell: ({ row }) => <ProjectRowActions project={row.original} /> },
 ];
 
 const filterLabels = { status: "Status" } as const;
