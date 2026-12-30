@@ -21,7 +21,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import { useNavigate } from "react-router";
 import { ApprovalFlow } from "./ApprovalFlow";
 import { accessLevelOptions, getRequestTypeIcon, priorityOptions } from "./requestData";
-import { createRequest, getRequestCategories, getRequestProjects, getRequestTypes, MY_REQUESTS_QUERY_KEY } from "./requestApi";
+import { createRequest, getRequestCategories, getRequestTypes, MY_REQUESTS_QUERY_KEY } from "./requestApi";
 import { newRequestSchema, type NewRequestValues } from "./schema";
 
 const LIST_PATH = "/infra/requests";
@@ -44,10 +44,6 @@ export function NewRequestPage() {
   const categoriesQuery = useQuery({
     queryKey: ["infra-request-categories"],
     queryFn: ({ signal }) => getRequestCategories(signal),
-  });
-  const projectsQuery = useQuery({
-    queryKey: ["infra-request-projects"],
-    queryFn: ({ signal }) => getRequestProjects(signal),
   });
   const {
     control,
@@ -196,19 +192,7 @@ export function NewRequestPage() {
                     <FormDateField control={control} name="accessUntil" label="Access until" />
                   </AppGridItem>
                   <AppGridItem span={fieldColumns.half}>
-                    {projectsQuery.isPending ? <AppLoadingState label="Loading projects..." /> : null}
-                    {projectsQuery.isError ? (
-                      <AppStack gap="sm">
-                        <AppErrorState error={projectsQuery.error} title="Could not load projects" />
-                        <AppButton type="button" variant="outline" onClick={() => void projectsQuery.refetch()}>Retry loading projects</AppButton>
-                      </AppStack>
-                    ) : null}
-                    {projectsQuery.isSuccess ? (
-                      <>
-                        <FormSelect control={control} name="projectId" label="Project Name" options={projectsQuery.data.map((project) => ({ value: String(project.projectId), label: project.name }))} required />
-                        {projectsQuery.data.length === 0 ? <AppText variant="muted">No projects are available.</AppText> : null}
-                      </>
-                    ) : null}
+                    <FormTextField control={control} name="projectId" label="Project ID" inputType="text" required />
                   </AppGridItem>
                   <AppGridItem span={fieldColumns.half}>
                     <FormSelect control={control} name="priority" label="Priority" options={priorityOptions} required />
@@ -237,7 +221,7 @@ export function NewRequestPage() {
 
               <AppStack direction="row" gap="md" justify="end">
                 <AppButton variant="outline" href={LIST_PATH}>Cancel</AppButton>
-                <AppButton type="submit" startIcon={<Check aria-hidden />} loading={isSubmitting} disabled={categoriesQuery.isPending || categoriesQuery.isError || typesQuery.isFetching || typesQuery.isError || projectsQuery.isPending || projectsQuery.isError}>
+                <AppButton type="submit" startIcon={<Check aria-hidden />} loading={isSubmitting} disabled={categoriesQuery.isPending || categoriesQuery.isError || typesQuery.isFetching || typesQuery.isError}>
                   Save draft
                 </AppButton>
               </AppStack>

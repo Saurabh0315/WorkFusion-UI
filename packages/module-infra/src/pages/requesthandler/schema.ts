@@ -8,8 +8,8 @@ export const newRequestSchema = z
     accessLevel: z.string().min(1, "Select an access level."),
     neededBy: z.string().nullable().refine((v) => Boolean(v), "Select the date it is needed by."),
     accessUntil: z.string().nullable(),
-    projectId: z.string().regex(/^[1-9]\d*$/, "Select a project.")
-      .refine((value) => Number.isSafeInteger(Number(value)) && Number(value) <= 2147483647, "Select a project."),
+    projectId: z.string().regex(/^[1-9]\d*$/, "Enter a valid project ID.")
+      .refine((value) => Number.isSafeInteger(Number(value)) && Number(value) <= 2147483647, "Enter a valid project ID."),
     priority: z.string().min(1, "Select a priority."),
     businessJustification: z.string().trim().min(1, "Enter a business justification.").max(500, "Maximum 500 characters allowed."),
   })

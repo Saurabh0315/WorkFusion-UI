@@ -235,11 +235,7 @@ export async function getProjects(pageSize = 10, pageNumber = 1, searchText = ""
   if (searchText) query.set("SearchText", searchText);
   if (status) query.set("Status", status);
   const res = await apiGet<{ items?: ProjectDto[]; data?: ProjectDto[]; totalCount: number }>(`/pm/projects/getAll?${query}`, signal);
-  const items = res?.items ?? res?.data;
-  if (!Array.isArray(items) || !Number.isSafeInteger(res.totalCount) || res.totalCount < 0) {
-    throw new Error("The project list response is invalid.");
-  }
-  return { items, totalCount: res.totalCount };
+  return { items: res.items ?? res.data ?? [], totalCount: res.totalCount };
 }
 
 
