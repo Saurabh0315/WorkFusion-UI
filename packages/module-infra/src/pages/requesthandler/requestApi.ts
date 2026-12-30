@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost } from "@techraq-platform/platform";
+import { apiGet, apiPatch, apiPost, getProjects, type ProjectDto } from "@techraq-platform/platform";
 
 interface CommandResult<T> {
   isSuccess: boolean;
@@ -114,6 +114,25 @@ export async function getRequestCategories(signal?: AbortSignal): Promise<Reques
 
 export async function getRequestTypes(categoryId: number, signal?: AbortSignal): Promise<RequestType[]> {
   return getDropdownItems("RequestType", categoryId, signal);
+}
+
+export async function getRequestProjects(signal?: AbortSignal): Promise<ProjectDto[]> {
+  const projects: ProjectDto[] = [];
+  const ids = new Set<number>();
+  for (let pageNumber = 1; ; pageNumber++) {
+    const page = await getProjects(100, pageNumber, "", null, signal);
+    for (const project of page.items) {
+      if (!isRecord(project) || !Number.isSafeInteger(project.projectId) || project.projectId <= 0 ||
+          project.projectId > 2147483647 || typeof project.name !== "string" || !project.name.trim() ||
+          ids.has(project.projectId)) {
+        throw new Error("The project list response is invalid.");
+      }
+      ids.add(project.projectId);
+    }
+    projects.push(...page.items);
+    if (projects.length >= page.totalCount) return projects;
+    if (page.items.length === 0) throw new Error("The project list response is incomplete.");
+  }
 }
 
 async function getDropdownItems(type: string, parentId?: number, signal?: AbortSignal): Promise<RequestCategory[]> {
