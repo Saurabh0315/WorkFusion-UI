@@ -3,8 +3,151 @@ import {
   apiGet,
   apiPost,
   apiPut,
+  toQueryString,
   type PagedResult,
 } from "../apiconfig";
+
+export interface ServerInventoryRow {
+  serverId: number;
+  serverMasterId: number;
+  serverMasterName: string;
+  hostname: string;
+  providerId: number;
+  provider: string;
+  location: string;
+  environment: string;
+  ipAddress: string;
+  osVersion: string;
+  osVersionName: string;
+  specifications: string | null;
+  rolePurpose: string | null;
+  adminTypeName: string;
+  ownerUserId: number;
+  owner: string;
+  status: string;
+}
+
+export interface ServerInventoryDetail {
+  serverId: number;
+  serverMasterId: number;
+  serverMasterName: string;
+  hostname: string;
+  providerId: number;
+  providerName: string;
+  location: string;
+  environment: string;
+  ipAddress: string;
+  osVersion: string;
+  osVersionName: string;
+  specifications: string | null;
+  rolePurpose: string | null;
+  adminType: string;
+  ownerUserId: number;
+  ownerName: string;
+  description: string | null;
+  status: string;
+  users: { serverInventoryUserId: number; userId: number; userName: string; accessDate: string; privilege: string }[];
+  terminations: { userId: number }[];
+}
+
+export interface ServerInventoryList {
+  totalCount: number;
+  pageNumber: number;
+  pageSize: number;
+  data: ServerInventoryRow[];
+  stats: { total: number; running: number; stopped: number; deleted: number; terminated: number };
+}
+
+export interface ServerInventoryFilters {
+  serverMasterId?: number;
+  providerId?: number;
+  environment?: string;
+  status?: string;
+  search?: string;
+  pageNumber: number;
+  pageSize: number;
+}
+
+export interface UpdateServerInventory {
+  serverMasterId: number;
+  hostname: string;
+  providerId: number;
+  location: string;
+  environment: string;
+  ipAddress: string;
+  osVersion: string;
+  specifications: string;
+  rolePurpose: string;
+  adminType: string;
+  ownerUserId: number;
+  description: string | null;
+}
+
+export interface CreateServerInventory extends UpdateServerInventory {
+  isDecommissioned: false;
+  users: { userId: number; accessDate: string; privilege: string }[];
+}
+
+export interface ServerInventoryRevocation {
+  userId: number;
+  revokeAccess: boolean;
+  revokeDate: string | null;
+  terminationReasonId: number | null;
+  terminationDate: string | null;
+  comments: string | null;
+}
+
+function requireServerInventoryResult<T>(response: AssetCommandResult<T>, context: string): T {
+  if (!response.isSuccess || response.result == null) {
+    throw new Error(response.message || `Unable to ${context}.`);
+  }
+  return response.result;
+}
+
+export async function getServerInventory(filters: ServerInventoryFilters, signal?: AbortSignal): Promise<ServerInventoryList> {
+  const response = await apiGet<AssetCommandResult<ServerInventoryList>>(
+    `/infra/serverinventory${toQueryString({ ...filters })}`, signal,
+  );
+  const isEmpty = !response.isSuccess && response.statusCode === 200 && response.message === "No servers found."
+    && response.result?.totalCount === 0 && Array.isArray(response.result.data);
+  const result = isEmpty ? response.result : requireServerInventoryResult(response, "load server inventory");
+  if (!Array.isArray(result.data) || !result.stats) {
+    throw new Error("The server inventory response is invalid.");
+  }
+  return result;
+}
+
+export async function getServerInventoryDetail(serverId: number, signal?: AbortSignal): Promise<ServerInventoryDetail> {
+  const response = await apiGet<AssetCommandResult<ServerInventoryDetail>>(`/infra/serverinventory/${serverId}`, signal);
+  const result = requireServerInventoryResult(response, "load server details");
+  if (!Array.isArray(result.users) || !Array.isArray(result.terminations)) {
+    throw new Error("The server details response is invalid.");
+  }
+  return result;
+}
+
+export async function createServerInventory(request: CreateServerInventory): Promise<void> {
+  const response = await apiPost<AssetCommandResult<ServerInventoryDetail>>("/infra/serverinventory", request);
+  requireServerInventoryResult(response, "create server");
+}
+
+export async function updateServerInventory(serverId: number, request: UpdateServerInventory): Promise<void> {
+  const response = await apiPut<AssetCommandResult<ServerInventoryDetail>>(`/infra/serverinventory/${serverId}`, request);
+  requireServerInventoryResult(response, "update server");
+}
+
+export async function decommissionServerInventory(serverId: number): Promise<string> {
+  const response = await apiDelete<AssetCommandResult<ServerInventoryDetail>>(`/infra/serverinventory/${serverId}`);
+  requireServerInventoryResult(response, "decommission server");
+  return response.message;
+}
+
+export async function revokeServerInventoryAccess(serverId: number, requests: ServerInventoryRevocation[]): Promise<void> {
+  const response = await apiPost<AssetCommandResult<{ serverId: number; entriesAdded: number }>>(
+    `/infra/serverinventory/${serverId}/revoke`, requests,
+  );
+  requireServerInventoryResult(response, "save revocation");
+}
 
 // --------------------------------------------------
 // Common Response
